@@ -23,6 +23,9 @@ namespace VanGio
         [Tooltip("Tua nhanh để thử. 1 = thời gian thật, 3600 = 1 giây là 1 giờ. Bản build đọc thêm tham số -speed N.")]
         public float speed = 1f;
 
+        [Tooltip("Tranh nhân vật cho từng cảnh giới (0 = Luyện Khí ... 9 = Chân Tiên). Ô trống thì dùng tranh của cảnh giới gần nhất bên dưới.")]
+        public Sprite[] realmArt = new Sprite[10];
+
         const float RefW = 480, RefH = 960, MiniW = 360, MiniH = 130;
         const long HourMs = 3600000;
 
@@ -45,7 +48,7 @@ namespace VanGio
         RectTransform canvasRT, mainRoot, miniRoot, fxLayer, modalLayer;
         TMP_Text tName, tRealm, tTotal, tTuvi, tTuviHint, tTime, tState, tToday, tGoal, tStreak, tWeek, tRoad, tRoadHint, tPause, tPin;
         RectTransform tuviFill, goalFill, roadFill, setupGroup, runGroup, recentRow;
-        Image ring, aura, figure, bgGlow, flash, mountains;
+        Image ring, aura, figure, portrait, bgGlow, flash, mountains;
         TMP_InputField taskInput;
         TMP_Text mRealm, mTime, mState, mMainBtn;
         RectTransform mFill;
@@ -428,6 +431,12 @@ namespace VanGio
             Tint(aura, .5f);
             var track = Img(root, "RingTrack", sRing, new Color(1, 1, 1, .07f));
             Place(track.rectTransform, rx, ry, rs, rs);
+            portrait = Img(root, "Portrait", null, Color.white);
+            Place(portrait.rectTransform, rx + 2, ry + 2, rs - 4, rs - 4);
+            portrait.rectTransform.pivot = new Vector2(.5f, .5f);
+            portrait.rectTransform.anchoredPosition = new Vector2(rx + rs / 2, -(ry + rs / 2));
+            portrait.preserveAspect = true;
+            portrait.gameObject.SetActive(false);
             ring = Img(root, "Ring", sRing, Color.white);
             Place(ring.rectTransform, rx, ry, rs, rs);
             ring.type = Image.Type.Filled;
@@ -606,6 +615,10 @@ namespace VanGio
             SetFill(mFill, (float)frac);
             ring.fillAmount = (float)frac;
             aura.rectTransform.sizeDelta = Vector2.one * (210 + L.r * 16);
+            var art = ArtFor(L.r);
+            if (art != null && portrait.sprite != art) portrait.sprite = art;
+            portrait.gameObject.SetActive(art != null);
+            figure.gameObject.SetActive(art == null);
             float auraA = max ? 1 : .45f + L.s * .15f;
             SetTintAlpha(aura, .55f * auraA);
 
@@ -628,6 +641,14 @@ namespace VanGio
             Set(tRoad, $"{FmtH(h)} / {Num(RealmData.GoalHours, 0)} giờ");
             SetFill(roadFill, (float)Math.Min(1, h / RealmData.GoalHours));
             Set(tRoadHint, PaceText(h));
+        }
+
+        Sprite ArtFor(int r)
+        {
+            if (realmArt == null) return null;
+            for (int i = Mathf.Min(r, realmArt.Length - 1); i >= 0; i--)
+                if (realmArt[i] != null) return realmArt[i];
+            return null;
         }
 
         int Streak()
@@ -691,6 +712,7 @@ namespace VanGio
                 float b = 1 + .07f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2 / 4f);
                 if (!flash.gameObject.activeSelf) aura.rectTransform.localScale = Vector3.one * b;
                 mAura.rectTransform.localScale = Vector3.one * b;
+                portrait.rectTransform.localScale = Vector3.one * (1 + (b - 1) * .2f);
             }
 
             UpdateMotes(dt);

@@ -71,12 +71,57 @@ namespace VanGio.EditorTools
             // Đối tượng chạy app
             var app = Object.FindAnyObjectByType<TuLuyenApp>();
             if (app == null) app = new GameObject("VanGioApp").AddComponent<TuLuyenApp>();
+            AssignArt(app);
 
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
             return "Đã thiết lập: cửa sổ 430x860, cảnh " + ScenePath + ", hậu kỳ bloom + vignette.";
+        }
+
+        const string ArtFolder = "Assets/Art/Realms";
+
+        /// <summary>Gắn ảnh Assets/Art/Realms/realm_0.png ... realm_9.png vào app.</summary>
+        static int AssignArt(TuLuyenApp app)
+        {
+            if (app.realmArt == null || app.realmArt.Length != RealmData.Realms.Length)
+                app.realmArt = new Sprite[RealmData.Realms.Length];
+            int n = 0;
+            for (int i = 0; i < app.realmArt.Length; i++)
+            {
+                string path = $"{ArtFolder}/realm_{i}.png";
+                var imp = AssetImporter.GetAtPath(path) as TextureImporter;
+                if (imp == null) { app.realmArt[i] = null; continue; }
+                bool dirty = imp.textureType != TextureImporterType.Sprite || imp.mipmapEnabled || imp.maxTextureSize != 1024
+                             || imp.textureCompression != TextureImporterCompression.CompressedHQ;
+                if (dirty)
+                {
+                    imp.textureType = TextureImporterType.Sprite;
+                    imp.spriteImportMode = SpriteImportMode.Single;
+                    imp.mipmapEnabled = false;
+                    imp.alphaIsTransparency = true;
+                    imp.maxTextureSize = 1024;
+                    imp.textureCompression = TextureImporterCompression.CompressedHQ;
+                    imp.SaveAndReimport();
+                }
+                app.realmArt[i] = AssetDatabase.LoadAssetAtPath<Sprite>(path);
+                if (app.realmArt[i] != null) n++;
+            }
+            EditorUtility.SetDirty(app);
+            return n;
+        }
+
+        [MenuItem("Vạn Giờ/Gắn ảnh cảnh giới")]
+        public static string AssignArtMenu()
+        {
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+            var app = Object.FindAnyObjectByType<TuLuyenApp>();
+            if (app == null) return "Chưa có VanGioApp, hãy chạy Vạn Giờ/Thiết lập dự án.";
+            int n = AssignArt(app);
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            return $"Đã gắn {n} ảnh cảnh giới.";
         }
 
         [MenuItem("Vạn Giờ/Build bản Windows")]
