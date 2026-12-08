@@ -19,10 +19,10 @@ namespace VanGio.EditorTools
             // Cửa sổ PC nhỏ, dọc, chạy cả khi không được chọn
             PlayerSettings.productName = "Vạn Giờ Tu Tiên";
             PlayerSettings.companyName = "TuTien";
-            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.fullScreenMode = FullScreenMode.FullScreenWindow;
             PlayerSettings.defaultIsNativeResolution = false;
-            PlayerSettings.defaultScreenWidth = 430;
-            PlayerSettings.defaultScreenHeight = 860;
+            PlayerSettings.defaultScreenWidth = 1280;
+            PlayerSettings.defaultScreenHeight = 720;
             PlayerSettings.resizableWindow = true;
             PlayerSettings.runInBackground = true;
             PlayerSettings.visibleInBackground = true;
@@ -77,7 +77,7 @@ namespace VanGio.EditorTools
             EditorSceneManager.SaveScene(scene);
             EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
             AssetDatabase.SaveAssets();
-            return "Đã thiết lập: cửa sổ 430x860, cảnh " + ScenePath + ", hậu kỳ bloom + vignette.";
+            return "Đã thiết lập: toàn màn hình (cửa sổ 1280x720), cảnh " + ScenePath + ", hậu kỳ bloom + vignette.";
         }
 
         const string ArtFolder = "Assets/Art/Realms";
@@ -108,6 +108,20 @@ namespace VanGio.EditorTools
                 app.realmArt[i] = AssetDatabase.LoadAssetAtPath<Sprite>(path);
                 if (app.realmArt[i] != null) n++;
             }
+            if (app.realmVideo == null || app.realmVideo.Length != RealmData.Realms.Length)
+                app.realmVideo = new UnityEngine.Video.VideoClip[RealmData.Realms.Length];
+            for (int i = 0; i < app.realmVideo.Length; i++)
+                app.realmVideo[i] = AssetDatabase.LoadAssetAtPath<UnityEngine.Video.VideoClip>($"{ArtFolder}/realm_{i}.mp4");
+            const string matPath = "Assets/Art/CircleFeather.mat";
+            var mat = AssetDatabase.LoadAssetAtPath<Material>(matPath);
+            if (mat == null)
+            {
+                var sh = Shader.Find("VanGio/UICircleFeather");
+                if (sh == null) throw new System.Exception("Không tìm thấy shader VanGio/UICircleFeather.");
+                mat = new Material(sh);
+                AssetDatabase.CreateAsset(mat, matPath);
+            }
+            app.circleMaterial = mat;
             EditorUtility.SetDirty(app);
             return n;
         }
@@ -121,7 +135,8 @@ namespace VanGio.EditorTools
             int n = AssignArt(app);
             EditorSceneManager.MarkSceneDirty(scene);
             EditorSceneManager.SaveScene(scene);
-            return $"Đã gắn {n} ảnh cảnh giới.";
+            int v = app.realmVideo.Count(c => c != null);
+            return $"Đã gắn {n} ảnh và {v} video cảnh giới.";
         }
 
         [MenuItem("Vạn Giờ/Build bản Windows")]

@@ -450,6 +450,18 @@ MonoBehaviour:
   - {fileID: 0}
   - {fileID: 0}
   - {fileID: 0}
+  realmVideo:
+  - {fileID: 32900000, guid: db5ad91a417d70b48b9a0fda2507c6c6, type: 3}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  - {fileID: 0}
+  circleMaterial: {fileID: 2100000, guid: 1143914f8af214f4c86e2be2214ed3f6, type: 2}
 --- !u!4 &988142177
 Transform:
   m_ObjectHideFlags: 0

@@ -8,6 +8,7 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using UnityEngine.Video;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem.UI;
 #endif
@@ -26,7 +27,13 @@ namespace VanGio
         [Tooltip("Tranh nhân vật cho từng cảnh giới (0 = Luyện Khí ... 9 = Chân Tiên). Ô trống thì dùng tranh của cảnh giới gần nhất bên dưới.")]
         public Sprite[] realmArt = new Sprite[10];
 
-        const float RefW = 480, RefH = 960, MiniW = 360, MiniH = 130;
+        [Tooltip("Video vòng lặp cho từng cảnh giới, phát khi đang tu luyện.")]
+        public VideoClip[] realmVideo = new VideoClip[10];
+
+        [Tooltip("Vật liệu VanGio/UICircleFeather: cắt tròn, mờ mép cho video.")]
+        public Material circleMaterial;
+
+        const float RefW = 480, RefH = 960, MiniW = 360, MiniH = 130, WideW = 1600, WideH = 900;
         const long HourMs = 3600000;
 
         static Color Hex(string h) { ColorUtility.TryParseHtmlString(h, out var c); return c; }
@@ -54,7 +61,17 @@ namespace VanGio
         RectTransform mFill;
         Image mAura, mFigure;
         bool mini;
-        int savedW = 430, savedH = 860;
+        int savedW = 1280, savedH = 720;
+        bool wasFull, wide;
+        int lastScreenW = -1, lastScreenH = -1;
+        RectTransform altarG, infoG;
+        readonly List<(RectTransform rt, Vector2 pos)> lowerInfo = new List<(RectTransform, Vector2)>();
+        VideoPlayer vp;
+        RenderTexture vrt;
+        RawImage videoImg;
+        float videoAlpha;
+        int curRealm;
+        TMP_Text tFull;
         float liveTimer;
         long lastSec = -1;
         RectTransform cardRT;
@@ -106,6 +123,16 @@ namespace VanGio
             var cam = Camera.main;
             if (cam != null) cam.backgroundColor = BgCol;
 
+            vrt = new RenderTexture(640, 640, 0, RenderTextureFormat.ARGB32) { name = "RealmVideo" };
+            vrt.Create();
+            vp = gameObject.AddComponent<VideoPlayer>();
+            vp.playOnAwake = false;
+            vp.isLooping = true;
+            vp.renderMode = VideoRenderMode.RenderTexture;
+            vp.targetTexture = vrt;
+            vp.audioOutputMode = VideoAudioOutputMode.None;
+            vp.skipOnDrop = true;
+
             BuildCanvas(cam);
             BuildMain();
             BuildMini();
@@ -118,6 +145,13 @@ namespace VanGio
         {
             WinWindow.Init();
             if (S.pinned) WinWindow.SetTopmost(true);
+            if (S.screenMode == -1)
+            {
+                S.screenMode = 1; Save();
+#if !UNITY_EDITOR
+                if (Screen.fullScreenMode == FullScreenMode.Windowed) ToggleFull();
+#endif
+            }
         }
 
         void OnApplicationQuit() => SaveStore.Save(S);
@@ -393,12 +427,17 @@ namespace VanGio
 
         void BuildMain()
         {
-            var root = mainRoot;
+            altarG = NewRT("Altar", mainRoot);
+            Center(altarG, RefW, RefH);
+            infoG = NewRT("Info", mainRoot);
+            Center(infoG, RefW, RefH);
+            var root = altarG;
             bgGlow = Img(root, "BgGlow", sSoft, Color.white);
             Place(bgGlow.rectTransform, -260, -40, 1000, 760);
             Tint(bgGlow, .13f);
 
             // Đầu trang
+            root = infoG;
             tName = Txt(root, "Name", S.name, 27, Ink, TextAlignmentOptions.Left, true, true);
             Place(tName.rectTransform, 22, 18, 290, 38);
             tName.textWrappingMode = TextWrappingModes.NoWrap;
@@ -423,6 +462,7 @@ namespace VanGio
             Place(tTuviHint.rectTransform, 22, 140, 436, 40);
 
             // Đài tu luyện
+            root = altarG;
             const float rx = 95, ry = 188, rs = 290;
             aura = Img(root, "Aura", sSoft, Color.white);
             Place(aura.rectTransform, rx + rs / 2 - 110, ry + rs / 2 - 110, 220, 220);
@@ -437,6 +477,16 @@ namespace VanGio
             portrait.rectTransform.anchoredPosition = new Vector2(rx + rs / 2, -(ry + rs / 2));
             portrait.preserveAspect = true;
             portrait.gameObject.SetActive(false);
+            var vgo = NewRT("PortraitVideo", root);
+            videoImg = vgo.gameObject.AddComponent<RawImage>();
+            videoImg.texture = vrt;
+            videoImg.material = circleMaterial;
+            videoImg.raycastTarget = false;
+            videoImg.color = new Color(1, 1, 1, 0);
+            videoImg.enabled = false;
+            Place(vgo, rx + 2, ry + 2, rs - 4, rs - 4);
+            vgo.pivot = new Vector2(.5f, .5f);
+            vgo.anchoredPosition = new Vector2(rx + rs / 2, -(ry + rs / 2));
             ring = Img(root, "Ring", sRing, Color.white);
             Place(ring.rectTransform, rx, ry, rs, rs);
             ring.type = Image.Type.Filled;
@@ -456,6 +506,7 @@ namespace VanGio
             tState.overflowMode = TextOverflowModes.Ellipsis;
 
             // Điều khiển
+            root = infoG;
             setupGroup = NewRT("Setup", root);
             Stretch(setupGroup);
             taskInput = Input(setupGroup, "TaskInput", "Tu luyện gì? (vd: Tiếng Anh, Lập trình)", "", false);
@@ -510,14 +561,52 @@ namespace VanGio
             tRoadHint.overflowMode = TextOverflowModes.Ellipsis;
 
             // Thanh điều hướng
-            string[] labels = { "Cảnh giới", "Nhật ký", "Ghim", "Thu nhỏ" };
-            Action[] acts = { OpenRealms, OpenLog, TogglePin, () => SetMini(true) };
-            for (int i = 0; i < 4; i++)
+            string[] labels = { "Cảnh giới", "Nhật ký", "Ghim", "Thu nhỏ", "Phóng to" };
+            Action[] acts = { OpenRealms, OpenLog, TogglePin, () => SetMini(true), ToggleFull };
+            float bw = (436 - 4 * 7) / 5f;
+            for (int i = 0; i < labels.Length; i++)
             {
-                var b = Btn(root, "Nav" + i, labels[i], 1, acts[i], 13);
-                Place((RectTransform)b.transform, 22 + i * 111, 920, 103, 32);
+                var b = Btn(root, "Nav" + i, labels[i], 1, acts[i], 12);
+                Place((RectTransform)b.transform, 22 + i * (bw + 7), 920, bw, 32);
                 if (i == 2) tPin = b.GetComponentInChildren<TMP_Text>();
+                if (i == 4) tFull = b.GetComponentInChildren<TMP_Text>();
+                lowerInfo.Add(((RectTransform)b.transform, ((RectTransform)b.transform).anchoredPosition));
             }
+            foreach (var rtx in new[] { setupGroup, runGroup, tile1, tile2, tile3, road })
+                lowerInfo.Add((rtx, rtx.anchoredPosition));
+        }
+
+        /// <summary>Cửa sổ dọc: bố cục một cột. Cửa sổ ngang/toàn màn hình: tranh bên trái, thông tin bên phải.</summary>
+        void ApplyLayout(bool w)
+        {
+            wide = w;
+            if (mini) return;
+            scaler.referenceResolution = w ? new Vector2(WideW, WideH) : new Vector2(RefW, RefH);
+            Center(mainRoot, w ? WideW : RefW, w ? WideH : RefH);
+            const float sA = 1.9f, sI = 1.25f, lift = 380;
+            altarG.localScale = Vector3.one * (w ? sA : 1);
+            altarG.anchoredPosition = w ? new Vector2(-330, 30) - sA * new Vector2(0, 147) : Vector2.zero;
+            infoG.localScale = Vector3.one * (w ? sI : 1);
+            infoG.anchoredPosition = w ? new Vector2(400, 0) - sI * new Vector2(0, 185) : Vector2.zero;
+            foreach (var (rt, pos) in lowerInfo) rt.anchoredPosition = pos + (w ? new Vector2(0, lift) : Vector2.zero);
+        }
+
+        void ToggleFull()
+        {
+            if (Screen.fullScreenMode == FullScreenMode.Windowed)
+            {
+                savedW = Screen.width; savedH = Screen.height;
+                var r = Screen.currentResolution;
+                Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
+                S.screenMode = 1;
+            }
+            else
+            {
+                Screen.SetResolution(Mathf.Max(360, savedW), Mathf.Max(600, savedH), FullScreenMode.Windowed);
+                S.screenMode = 0;
+                if (S.pinned) StartCoroutine(Repin());
+            }
+            Save();
         }
 
         void BuildMini()
@@ -578,6 +667,7 @@ namespace VanGio
             tName.text = S.name;
             tGoal.text = "/ " + Dur(S.goalMin * 60000L);
             tPin.text = S.pinned ? "Đã ghim" : "Ghim";
+            tFull.text = Screen.fullScreenMode == FullScreenMode.Windowed ? "Phóng to" : "Cửa sổ";
 
             foreach (Transform c in recentRow) Destroy(c.gameObject);
             foreach (var te in S.tasks.Where(e => e.name != "Khác").OrderByDescending(e => e.ms).Take(4))
@@ -615,6 +705,7 @@ namespace VanGio
             SetFill(mFill, (float)frac);
             ring.fillAmount = (float)frac;
             aura.rectTransform.sizeDelta = Vector2.one * (210 + L.r * 16);
+            curRealm = L.r;
             var art = ArtFor(L.r);
             if (art != null && portrait.sprite != art) portrait.sprite = art;
             portrait.gameObject.SetActive(art != null);
@@ -637,18 +728,56 @@ namespace VanGio
             Set(tToday, Hm(tm));
             SetFill(goalFill, Mathf.Clamp01(tm / (S.goalMin * 60000f)));
             Set(tStreak, Streak().ToString());
+            Set(tFull, Screen.fullScreenMode == FullScreenMode.Windowed ? "Phóng to" : "Cửa sổ");
             Set(tWeek, FmtH(WeekMs() / (double)HourMs));
             Set(tRoad, $"{FmtH(h)} / {Num(RealmData.GoalHours, 0)} giờ");
             SetFill(roadFill, (float)Math.Min(1, h / RealmData.GoalHours));
             Set(tRoadHint, PaceText(h));
         }
 
+        /// <summary>Cảnh giới gần nhất (từ r trở xuống) đã có tranh hoặc video.</summary>
+        int ArtIndex(int r)
+        {
+            for (int i = r; i >= 0; i--)
+                if ((realmArt != null && i < realmArt.Length && realmArt[i] != null) ||
+                    (realmVideo != null && i < realmVideo.Length && realmVideo[i] != null)) return i;
+            return -1;
+        }
         Sprite ArtFor(int r)
         {
-            if (realmArt == null) return null;
-            for (int i = Mathf.Min(r, realmArt.Length - 1); i >= 0; i--)
-                if (realmArt[i] != null) return realmArt[i];
-            return null;
+            int i = ArtIndex(r);
+            return i >= 0 && realmArt != null && i < realmArt.Length ? realmArt[i] : null;
+        }
+        VideoClip VideoFor(int r)
+        {
+            int i = ArtIndex(r);
+            return i >= 0 && realmVideo != null && i < realmVideo.Length ? realmVideo[i] : null;
+        }
+
+        /// <summary>Tranh sống dậy khi đang tu luyện; tạm dừng thì đứng lại.</summary>
+        void UpdateVideo(float dt)
+        {
+            var clip = VideoFor(curRealm);
+            if (clip == null || circleMaterial == null)
+            {
+                if (vp.isPlaying) vp.Stop();
+                videoAlpha = 0;
+            }
+            else
+            {
+                if (vp.clip != clip) { vp.clip = clip; vp.Prepare(); }
+                bool want = Running && !mini;
+                if (want)
+                {
+                    if (vp.isPrepared) { if (!vp.isPlaying) vp.Play(); }
+                    else if (!vp.isPlaying) vp.Prepare();
+                }
+                else if (vp.isPlaying) vp.Pause();
+                float goal = vp.clip == clip && vp.frame > 0 ? 1 : 0;
+                videoAlpha = Mathf.MoveTowards(videoAlpha, goal, dt * 1.5f);
+            }
+            videoImg.enabled = videoAlpha > 0.001f;
+            videoImg.color = new Color(1, 1, 1, videoAlpha);
         }
 
         int Streak()
@@ -713,9 +842,21 @@ namespace VanGio
                 if (!flash.gameObject.activeSelf) aura.rectTransform.localScale = Vector3.one * b;
                 mAura.rectTransform.localScale = Vector3.one * b;
                 portrait.rectTransform.localScale = Vector3.one * (1 + (b - 1) * .2f);
+                videoImg.rectTransform.localScale = portrait.rectTransform.localScale;
             }
 
             UpdateMotes(dt);
+            UpdateVideo(dt);
+
+            if (!mini && (Screen.width != lastScreenW || Screen.height != lastScreenH))
+            {
+                lastScreenW = Screen.width; lastScreenH = Screen.height;
+                ApplyLayout(Screen.width > Screen.height * 1.05f);
+            }
+#if ENABLE_INPUT_SYSTEM
+            var kb = UnityEngine.InputSystem.Keyboard.current;
+            if (kb != null && kb.f11Key.wasPressedThisFrame) ToggleFull();
+#endif
         }
 
         // ======================================================================
@@ -777,15 +918,25 @@ namespace VanGio
             CloseCard();
             mainRoot.gameObject.SetActive(!on);
             miniRoot.gameObject.SetActive(on);
-            scaler.referenceResolution = on ? new Vector2(MiniW, MiniH) : new Vector2(RefW, RefH);
             fxLayer.gameObject.SetActive(!on);
             mountains.gameObject.SetActive(!on);
             if (on)
             {
-                savedW = Screen.width; savedH = Screen.height;
+                scaler.referenceResolution = new Vector2(MiniW, MiniH);
+                wasFull = Screen.fullScreenMode != FullScreenMode.Windowed;
+                if (!wasFull) { savedW = Screen.width; savedH = Screen.height; }
                 Screen.SetResolution(Mathf.RoundToInt(MiniW), Mathf.RoundToInt(MiniH), FullScreenMode.Windowed);
             }
-            else Screen.SetResolution(Mathf.Max(360, savedW), Mathf.Max(600, savedH), FullScreenMode.Windowed);
+            else
+            {
+                lastScreenW = -1;
+                if (wasFull)
+                {
+                    var r = Screen.currentResolution;
+                    Screen.SetResolution(r.width, r.height, FullScreenMode.FullScreenWindow);
+                }
+                else Screen.SetResolution(Mathf.Max(360, savedW), Mathf.Max(600, savedH), FullScreenMode.Windowed);
+            }
             if (S.pinned) StartCoroutine(Repin());
         }
 

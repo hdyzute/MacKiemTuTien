@@ -28,6 +28,7 @@ namespace VanGio
         public int goalMin = 120;
         public int lastLevel;
         public bool pinned;
+        public int screenMode = -1;   // -1 chưa chọn, 0 cửa sổ, 1 toàn màn hình
         public List<DayEntry> days = new List<DayEntry>();
         public List<TaskEntry> tasks = new List<TaskEntry>();
         public List<LogEntry> log = new List<LogEntry>();
@@ -62,7 +63,13 @@ namespace VanGio
 
     public static class SaveStore
     {
-        static string PathFile => Path.Combine(Application.persistentDataPath, "vangio.json");
+#if UNITY_EDITOR
+        // Chạy thử trong Unity dùng file riêng để không đụng dữ liệu thật của bản build.
+        const string FileName = "vangio_editor.json";
+#else
+        const string FileName = "vangio.json";
+#endif
+        static string PathFile => Path.Combine(Application.persistentDataPath, FileName);
 
         public static SaveData Load()
         {

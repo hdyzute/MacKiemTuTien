@@ -245,7 +245,7 @@ namespace VanGio
                 for (int y = 0; y < h; y++)
                 {
                     float yd = h - y - .5f; // y tính từ trên xuống
-                    float a = Sat(yd - hb + .5f) * .018f + Sat(yd - hf + .5f) * .022f;
+                    float a = Sat(yd - hb + .5f) * .006f + Sat(yd - hf + .5f) * .008f;
                     px[y * w + x] = new Color(1, 1, 1, a);
                 }
             }
