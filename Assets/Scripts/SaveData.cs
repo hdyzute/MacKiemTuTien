@@ -85,16 +85,27 @@ namespace VanGio
             return new SaveData { createdTicks = DateTime.Now.Ticks };
         }
 
-        public static void Save(SaveData d)
+        public static string Where => PathFile;
+
+        /// <summary>Lưu dữ liệu. Trả về null nếu thành công, hoặc lời báo lỗi.</summary>
+        public static string Save(SaveData d)
         {
+            string json = JsonUtility.ToJson(d);
             try
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(PathFile));
                 string tmp = PathFile + ".tmp";
-                File.WriteAllText(tmp, JsonUtility.ToJson(d));
+                File.WriteAllText(tmp, json);
                 if (File.Exists(PathFile)) File.Replace(tmp, PathFile, null);
                 else File.Move(tmp, PathFile);
+                return null;
             }
-            catch (Exception e) { Debug.LogWarning("Không lưu được dữ liệu: " + e.Message); }
+            catch (Exception e)
+            {
+                Debug.LogWarning("Không lưu được dữ liệu: " + e.Message);
+                try { File.WriteAllText(PathFile, json); return null; }
+                catch (Exception e2) { return e2.Message; }
+            }
         }
 
         public static void Delete()

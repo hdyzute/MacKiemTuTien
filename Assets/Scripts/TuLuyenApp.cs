@@ -154,9 +154,18 @@ namespace VanGio
             }
         }
 
-        void OnApplicationQuit() => SaveStore.Save(S);
-        void OnApplicationPause(bool p) { if (p) SaveStore.Save(S); }
-        void Save() => SaveStore.Save(S);
+        void OnApplicationQuit() => Save();
+        void OnApplicationPause(bool p) { if (p) Save(); }
+        float lastSaveWarn = -999;
+        void Save()
+        {
+            string err = SaveStore.Save(S);
+            if (err != null && Time.unscaledTime - lastSaveWarn > 20 && canvasRT != null)
+            {
+                lastSaveWarn = Time.unscaledTime;
+                Toast("Không lưu được dữ liệu! " + err);
+            }
+        }
 
         static TMP_FontAsset OsFont(params (string fam, string style)[] cands)
         {
