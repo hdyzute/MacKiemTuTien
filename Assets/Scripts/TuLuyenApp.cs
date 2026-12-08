@@ -594,12 +594,12 @@ namespace VanGio
             Set(tTotal, $"<b><color=#EBE6D8>{FmtH(h)}</color></b> giờ tu luyện");
             if (max)
             {
-                Set(tTuvi, FmtH(h) + " giờ");
+                Set(tTuvi, Hms((long)(h * HourMs)));
                 Set(tTuviHint, "Đã thành Chân Tiên. Mỗi giờ tu luyện tiếp tục là đạo hạnh vô biên.");
             }
             else
             {
-                Set(tTuvi, $"{FmtH(h - L.lo)} / {FmtH(L.hi - L.lo)} giờ");
+                Set(tTuvi, $"{Hms((long)((h - L.lo) * HourMs))} / {Hms((long)Math.Round((L.hi - L.lo) * HourMs))}");
                 Set(tTuviHint, $"Còn {Dur((long)((L.hi - h) * HourMs))} để lên {RealmData.NextLabel(L)}.");
             }
             SetFill(tuviFill, (float)frac);
