@@ -1,5 +1,6 @@
 using System;
 using System.Runtime.InteropServices;
+using System.Text;
 using UnityEngine;
 
 namespace VanGio
@@ -8,18 +9,36 @@ namespace VanGio
     public static class WinWindow
     {
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
-        [DllImport("user32.dll")] static extern IntPtr GetActiveWindow();
-        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern IntPtr FindWindow(string cls, string title);
+        delegate bool EnumProc(IntPtr h, IntPtr l);
+        [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc cb, IntPtr l);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
+        [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetClassName(IntPtr h, StringBuilder sb, int max);
+        [DllImport("user32.dll")] static extern bool IsWindow(IntPtr h);
         [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h, IntPtr after, int x, int y, int cx, int cy, uint flags);
         [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool SetWindowText(IntPtr h, string text);
 
         static IntPtr hwnd;
+        static uint myPid;
         static string lastTitle;
+
+        [AOT.MonoPInvokeCallback(typeof(EnumProc))]
+        static bool OnWindow(IntPtr h, IntPtr l)
+        {
+            GetWindowThreadProcessId(h, out uint pid);
+            if (pid != myPid) return true;
+            var sb = new StringBuilder(64);
+            GetClassName(h, sb, sb.Capacity);
+            if (sb.ToString() != "UnityWndClass") return true;
+            hwnd = h;
+            return false;
+        }
 
         static IntPtr Handle()
         {
-            if (hwnd == IntPtr.Zero) hwnd = FindWindow(null, Application.productName);
-            if (hwnd == IntPtr.Zero) hwnd = GetActiveWindow();
+            if (hwnd != IntPtr.Zero && IsWindow(hwnd)) return hwnd;
+            hwnd = IntPtr.Zero;
+            myPid = (uint)System.Diagnostics.Process.GetCurrentProcess().Id;
+            EnumWindows(OnWindow, IntPtr.Zero);
             return hwnd;
         }
 
@@ -36,8 +55,7 @@ namespace VanGio
             if (title == lastTitle) return;
             var h = Handle();
             if (h == IntPtr.Zero) return;
-            SetWindowText(h, title);
-            lastTitle = title;
+            if (SetWindowText(h, title)) lastTitle = title;
         }
 
         public static void Init() => Handle();

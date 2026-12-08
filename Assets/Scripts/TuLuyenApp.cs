@@ -45,7 +45,7 @@ namespace VanGio
         RectTransform canvasRT, mainRoot, miniRoot, fxLayer, modalLayer;
         TMP_Text tName, tRealm, tTotal, tTuvi, tTuviHint, tTime, tState, tToday, tGoal, tStreak, tWeek, tRoad, tRoadHint, tPause, tPin;
         RectTransform tuviFill, goalFill, roadFill, setupGroup, runGroup, recentRow;
-        Image ring, aura, figure, bgGlow, flash;
+        Image ring, aura, figure, bgGlow, flash, mountains;
         TMP_InputField taskInput;
         TMP_Text mRealm, mTime, mState, mMainBtn;
         RectTransform mFill;
@@ -354,7 +354,8 @@ namespace VanGio
             go.AddComponent<GraphicRaycaster>();
             canvasRT = (RectTransform)go.transform;
 
-            var mount = Img(canvasRT, "Mountains", sMount, Color.white);
+            mountains = Img(canvasRT, "Mountains", sMount, Color.white);
+            var mount = mountains;
             var mrt = mount.rectTransform;
             mrt.anchorMin = new Vector2(0, 0); mrt.anchorMax = new Vector2(1, 0); mrt.pivot = new Vector2(.5f, 0);
             mrt.offsetMin = new Vector2(0, 0); mrt.offsetMax = new Vector2(0, 280);
@@ -756,6 +757,7 @@ namespace VanGio
             miniRoot.gameObject.SetActive(on);
             scaler.referenceResolution = on ? new Vector2(MiniW, MiniH) : new Vector2(RefW, RefH);
             fxLayer.gameObject.SetActive(!on);
+            mountains.gameObject.SetActive(!on);
             if (on)
             {
                 savedW = Screen.width; savedH = Screen.height;
@@ -804,7 +806,7 @@ namespace VanGio
                 string range = i == RealmData.Last ? Num(RealmData.GoalHours, 0) + " giờ" : $"{Num(R.from, 0)} – {Num(RealmData.Realms[i + 1].from, 0)} giờ";
                 var sub = Txt(row, "Sub", range + " · " + R.note, 12, Muted);
                 PlaceH(sub.rectTransform, 38, 32, 90, 18);
-                var st = Txt(row, "Status", done ? "✓" : cur ? (i == RealmData.Last ? "✓" : RealmData.Stages[L.s]) : "", 12, cur ? R.color : Muted, TextAlignmentOptions.Right);
+                var st = Txt(row, "Status", done ? "Đã qua" : cur ? (i == RealmData.Last ? "Viên mãn" : RealmData.Stages[L.s]) : "", 12, cur ? R.color : Muted, TextAlignmentOptions.Right);
                 var srt = st.rectTransform;
                 srt.anchorMin = srt.anchorMax = new Vector2(1, 1); srt.pivot = new Vector2(1, 1);
                 srt.anchoredPosition = new Vector2(-14, -10); srt.sizeDelta = new Vector2(90, 20);
@@ -972,7 +974,7 @@ namespace VanGio
             if (mini) SetMini(false);
             CloseCard();
             modalLayer.gameObject.SetActive(true);
-            var dim = Img(modalLayer, "Dim", null, new Color(.02f, .03f, .04f, .8f), false, true);
+            var dim = Img(modalLayer, "Dim", null, new Color(.02f, .03f, .04f, .93f), false, true);
             Stretch(dim.rectTransform);
             var db = dim.gameObject.AddComponent<Button>();
             db.transition = Selectable.Transition.None;
@@ -1002,7 +1004,7 @@ namespace VanGio
             if (mini) SetMini(false);
             CloseCard();
             modalLayer.gameObject.SetActive(true);
-            var dim = Img(modalLayer, "Dim", null, new Color(.02f, .03f, .04f, .8f), false, true);
+            var dim = Img(modalLayer, "Dim", null, new Color(.02f, .03f, .04f, .93f), false, true);
             Stretch(dim.rectTransform);
             var db = dim.gameObject.AddComponent<Button>();
             db.transition = Selectable.Transition.None;

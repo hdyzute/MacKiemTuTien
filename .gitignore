@@ -30,3 +30,4 @@ crashlytics-build.properties
 *.opendb
 *.VC.db
 .DS_Store
+/[Ss]creenshots/
