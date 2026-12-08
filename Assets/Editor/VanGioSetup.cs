@@ -1,0 +1,96 @@
+using System.Linq;
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.Rendering.Universal;
+
+namespace VanGio.EditorTools
+{
+    /// <summary>Thiết lập cửa sổ PC, cảnh chính, camera và hậu kỳ cho Vạn Giờ Tu Tiên.</summary>
+    public static class VanGioSetup
+    {
+        const string ScenePath = "Assets/Scenes/VanGio.unity";
+        const string ProfilePath = "Assets/Settings/VanGioPostProcess.asset";
+
+        [MenuItem("Vạn Giờ/Thiết lập dự án")]
+        public static string Setup()
+        {
+            // Cửa sổ PC nhỏ, dọc, chạy cả khi không được chọn
+            PlayerSettings.productName = "Vạn Giờ Tu Tiên";
+            PlayerSettings.companyName = "TuTien";
+            PlayerSettings.fullScreenMode = FullScreenMode.Windowed;
+            PlayerSettings.defaultIsNativeResolution = false;
+            PlayerSettings.defaultScreenWidth = 430;
+            PlayerSettings.defaultScreenHeight = 860;
+            PlayerSettings.resizableWindow = true;
+            PlayerSettings.runInBackground = true;
+            PlayerSettings.visibleInBackground = true;
+            PlayerSettings.allowFullscreenSwitch = false;
+
+            // Cảnh chính
+            if (AssetDatabase.LoadAssetAtPath<SceneAsset>(ScenePath) == null &&
+                AssetDatabase.LoadAssetAtPath<SceneAsset>("Assets/Scenes/SampleScene.unity") != null)
+                AssetDatabase.MoveAsset("Assets/Scenes/SampleScene.unity", ScenePath);
+            var scene = EditorSceneManager.OpenScene(ScenePath, OpenSceneMode.Single);
+
+            var cam = Camera.main;
+            if (cam == null) throw new System.Exception("Không tìm thấy Main Camera trong cảnh.");
+            cam.clearFlags = CameraClearFlags.SolidColor;
+            ColorUtility.TryParseHtmlString("#0A0D12", out var bg);
+            cam.backgroundColor = bg;
+            cam.orthographic = true;
+            if (cam.TryGetComponent<UniversalAdditionalCameraData>(out var camData))
+            {
+                camData.renderPostProcessing = true;
+                EditorUtility.SetDirty(camData);
+            }
+
+            // Hậu kỳ: bloom nhẹ cho hào quang, vignette tối viền
+            var profile = AssetDatabase.LoadAssetAtPath<VolumeProfile>(ProfilePath);
+            if (profile == null)
+            {
+                profile = ScriptableObject.CreateInstance<VolumeProfile>();
+                AssetDatabase.CreateAsset(profile, ProfilePath);
+            }
+            if (!profile.TryGet<Bloom>(out var bloom)) bloom = profile.Add<Bloom>();
+            bloom.threshold.Override(0.8f);
+            bloom.intensity.Override(0.7f);
+            bloom.scatter.Override(0.7f);
+            if (!profile.TryGet<Vignette>(out var vig)) vig = profile.Add<Vignette>();
+            vig.intensity.Override(0.28f);
+            vig.smoothness.Override(0.5f);
+            EditorUtility.SetDirty(profile);
+
+            var volume = Object.FindObjectsByType<Volume>(FindObjectsInactive.Include).FirstOrDefault(v => v.isGlobal);
+            if (volume == null) volume = new GameObject("Global Volume").AddComponent<Volume>();
+            volume.isGlobal = true;
+            volume.sharedProfile = profile;
+            EditorUtility.SetDirty(volume);
+
+            // Đối tượng chạy app
+            var app = Object.FindAnyObjectByType<TuLuyenApp>();
+            if (app == null) app = new GameObject("VanGioApp").AddComponent<TuLuyenApp>();
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            EditorBuildSettings.scenes = new[] { new EditorBuildSettingsScene(ScenePath, true) };
+            AssetDatabase.SaveAssets();
+            return "Đã thiết lập: cửa sổ 430x860, cảnh " + ScenePath + ", hậu kỳ bloom + vignette.";
+        }
+
+        [MenuItem("Vạn Giờ/Build bản Windows")]
+        public static string BuildWindows()
+        {
+            var opts = new BuildPlayerOptions
+            {
+                scenes = new[] { ScenePath },
+                locationPathName = "Build/VanGioTuTien.exe",
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+            var report = BuildPipeline.BuildPlayer(opts);
+            return report.summary.result + " · " + report.summary.outputPath;
+        }
+    }
+}
