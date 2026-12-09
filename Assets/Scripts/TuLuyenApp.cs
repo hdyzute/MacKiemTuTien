@@ -60,7 +60,10 @@ namespace VanGio
         RectTransform backdrop, artRT, artFocus;
         bool hasArt;
         // Vị trí nhân vật trong tranh (tỉ lệ theo chiều ngang, tính từ trái) và đan điền (tính từ dưới lên)
-        const float ArtCharU = .461f, ArtFocusU = .47f, ArtFocusV = .21f;
+        const float ArtFocusU = .47f, ArtFocusV = .21f;
+        // Giữa thân nhân vật trong từng tranh (0 = Luyện Khí, 1 = Trúc Cơ...), tính theo chiều ngang từ trái
+        static readonly float[] ArtCharU = { .461f, .44f };
+        float CharU() { int i = ArtIndex(curRealm); return i >= 0 && i < ArtCharU.Length ? ArtCharU[i] : .45f; }
         TMP_InputField taskInput;
         TMP_Text mRealm, mTime, mState, mMainBtn;
         RectTransform mFill;
@@ -856,17 +859,19 @@ namespace VanGio
             if (portrait.sprite != null) aspect = portrait.sprite.rect.width / portrait.sprite.rect.height;
             else if (vp.clip != null && vp.clip.height > 0) aspect = vp.clip.width / (float)vp.clip.height;
             bool w = W > H * 1.05f;
-            float bw = Mathf.Max(W, H * aspect) * (w ? 1.2f : 1f), bh = bw / aspect;
-            float left = Mathf.Clamp((w ? .35f : .5f) * W - ArtCharU * bw, W - bw, 0);
-            float bottom = (H - bh) / 2;
+            float bw = Mathf.Max(W, H * aspect) * (w ? 1.1f : 1f), bh = bw / aspect;
+            float left = Mathf.Clamp((w ? .35f : .5f) * W - CharU() * bw, W - bw, 0);
+            // Màn ngang: đáy tranh sát mép dưới, chỉ cắt phía trên, để giữ tảng đá và trận pháp dưới chân
+            float bottom = w ? 0 : (H - bh) / 2;
             artRT.anchoredPosition = new Vector2(left, bottom);
             artRT.sizeDelta = new Vector2(bw, bh);
 
             shadeRight.gameObject.SetActive(w);
             var sr = shadeRight.rectTransform;
             sr.anchorMin = new Vector2(.42f, 0); sr.anchorMax = Vector2.one; sr.offsetMin = sr.offsetMax = Vector2.zero;
+            shadeBottom.gameObject.SetActive(!w);
             var sb = shadeBottom.rectTransform;
-            sb.anchorMin = Vector2.zero; sb.anchorMax = new Vector2(1, w ? .34f : .62f); sb.offsetMin = sb.offsetMax = Vector2.zero;
+            sb.anchorMin = Vector2.zero; sb.anchorMax = new Vector2(1, w ? .18f : .62f); sb.offsetMin = sb.offsetMax = Vector2.zero;
         }
 
         void LateUpdate() => LayoutBackdrop();
