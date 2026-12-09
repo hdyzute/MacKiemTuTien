@@ -8,6 +8,8 @@ namespace VanGio
     [Serializable] public class DayEntry { public string day; public long ms; }
     [Serializable] public class TaskEntry { public string name; public long ms; }
     [Serializable] public class LogEntry { public long t; public long ms; public string task; public bool manual; }
+    [Serializable] public class PlotState { public string seed = ""; public int grown; }
+    [Serializable] public class ItemStack { public string id; public int n; }
 
     [Serializable]
     public class TimerState
@@ -17,6 +19,7 @@ namespace VanGio
         public long accMs;        // thời gian đã tích lũy trước lần chạy hiện tại
         public string task = "";
         public long startTicks;
+        public long bestRunMs;    // đoạn ngồi liền dài nhất của buổi (không tính đoạn đang chạy)
     }
 
     [Serializable]
@@ -33,6 +36,37 @@ namespace VanGio
         public List<TaskEntry> tasks = new List<TaskEntry>();
         public List<LogEntry> log = new List<LogEntry>();
         public TimerState timer = new TimerState();
+
+        // Gia viên (không ảnh hưởng giờ tu luyện và cảnh giới)
+        public long stones;
+        public int formationLevel;
+        public int plotCount = GardenData.StartPlots;
+        public List<PlotState> plots = new List<PlotState>();
+        public List<ItemStack> items = new List<ItemStack>();
+        public string bonusDay = "";
+        public List<string> shieldDays = new List<string>();
+        public bool tuLinhArmed;
+
+        public int Count(string id)
+        {
+            foreach (var e in items) if (e.id == id) return e.n;
+            return 0;
+        }
+
+        public void AddItem(string id, int n)
+        {
+            var e = items.Find(x => x.id == id);
+            if (e == null) items.Add(e = new ItemStack { id = id });
+            e.n = Math.Max(0, e.n + n);
+            if (e.n == 0) items.Remove(e);
+        }
+
+        public void EnsurePlots()
+        {
+            plotCount = Mathf.Clamp(plotCount, GardenData.StartPlots, GardenData.MaxPlots);
+            while (plots.Count < plotCount) plots.Add(new PlotState());
+            foreach (var pl in plots) if (pl.seed == null) pl.seed = "";
+        }
 
         public static string DayKey(DateTime d) => d.ToString("yyyy-MM-dd");
 

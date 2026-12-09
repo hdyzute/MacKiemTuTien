@@ -3,7 +3,7 @@ using UnityEngine;
 namespace VanGio
 {
     /// <summary>Vẽ hình bằng code: khung bo góc, vòng tròn, hào quang, người ngồi thiền, núi xa.</summary>
-    public static class Gfx
+    public static partial class Gfx
     {
         static Texture2D Tex(int w, int h)
         {

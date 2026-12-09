@@ -19,7 +19,7 @@ namespace VanGio
     /// Vạn Giờ Tu Tiên: đồng hồ đếm giờ học tập/làm việc. Đủ mốc giờ thì lên cảnh giới,
     /// 10.000 giờ thành Chân Tiên. Toàn bộ giao diện được dựng bằng code trong Awake.
     /// </summary>
-    public class TuLuyenApp : MonoBehaviour
+    public partial class TuLuyenApp : MonoBehaviour
     {
         [Tooltip("Tua nhanh để thử. 1 = thời gian thật, 3600 = 1 giây là 1 giờ. Bản build đọc thêm tham số -speed N.")]
         public float speed = 1f;
@@ -103,6 +103,7 @@ namespace VanGio
             QualitySettings.vSyncCount = 0;
 
             S = SaveStore.Load();
+            S.EnsurePlots();
             if (S.createdTicks == 0) S.createdTicks = DateTime.Now.Ticks;
             S.lastLevel = Mathf.Max(S.lastLevel, RealmData.LevelOf(S.totalMs / (double)HourMs).idx);
 
@@ -166,7 +167,7 @@ namespace VanGio
         void OnApplicationQuit()
         {
             var t = S.timer;
-            if (t.active && t.sinceTicks != 0) { t.accMs = SessionMs(); t.sinceTicks = 0; }
+            if (t.active && t.sinceTicks != 0) { NoteRun(); t.accMs = SessionMs(); t.sinceTicks = 0; }
             Save();
         }
         void OnApplicationPause(bool p) { if (p) Save(); }
@@ -228,7 +229,7 @@ namespace VanGio
         {
             var t = S.timer;
             if (!t.active) return;
-            if (t.sinceTicks != 0) { t.accMs = SessionMs(); t.sinceTicks = 0; }
+            if (t.sinceTicks != 0) { NoteRun(); t.accMs = SessionMs(); t.sinceTicks = 0; }
             else t.sinceTicks = DateTime.UtcNow.Ticks;
             Save(); RefreshStatic(); RenderLive();
         }
@@ -237,7 +238,7 @@ namespace VanGio
         {
             var t = S.timer;
             if (!t.active) return;
-            if (t.sinceTicks != 0) { t.accMs = SessionMs(); t.sinceTicks = 0; Save(); }
+            if (t.sinceTicks != 0) { NoteRun(); t.accMs = SessionMs(); t.sinceTicks = 0; Save(); }
             RefreshStatic(); RenderLive();
             long ms = t.accMs;
             if (ms < 60000)
@@ -277,6 +278,7 @@ namespace VanGio
             S.timer = new TimerState();
             var before = RealmData.LevelOf(S.totalMs / (double)HourMs);
             S.Record(ms, t.task, new DateTime(t.startTicks == 0 ? DateTime.Now.Ticks : t.startTicks), false);
+            var reward = GrantFocus(ms, t.bestRunMs, false);
             var after = RealmData.LevelOf(S.totalMs / (double)HourMs);
             S.lastLevel = after.idx;
             Save(); RefreshStatic(); RenderLive();
@@ -290,6 +292,7 @@ namespace VanGio
             CRow("Hôm nay", Dur(S.GetDay(DateTime.Now)));
             CRow("Tổng tu vi", FmtH(S.totalMs / (double)HourMs) + " giờ");
             if (after.idx > before.idx) CRow("Cảnh giới", RealmData.Label(after), Gold);
+            RewardRows(reward);
             CSpace(4);
             CText(after.r == RealmData.Last
                 ? "Bạn đã đi hết con đường vạn giờ."
@@ -498,6 +501,7 @@ namespace VanGio
             Place(chip, RefW - 22 - 156, 22, 156, 34);
             tTotal = Txt(chip, "Text", "", 13, Muted, TextAlignmentOptions.Center);
             Stretch(tTotal.rectTransform);
+            BuildGardenChip(root);
 
             // Tu vi
             var lab = Txt(root, "TuviLabel", "Tu vi tầng này", 13, Muted);
@@ -592,15 +596,15 @@ namespace VanGio
             tRoadHint.overflowMode = TextOverflowModes.Ellipsis;
 
             // Thanh điều hướng
-            string[] labels = { "Cảnh giới", "Nhật ký", "Ghim", "Thu nhỏ", "Phóng to" };
-            Action[] acts = { OpenRealms, OpenLog, TogglePin, () => SetMini(true), ToggleFull };
-            float bw = (436 - 4 * 7) / 5f;
+            string[] labels = { "Cảnh giới", "Nhật ký", "Gia viên", "Ghim", "Thu nhỏ", "Phóng to" };
+            Action[] acts = { OpenRealms, OpenLog, () => OpenGarden(), TogglePin, () => SetMini(true), ToggleFull };
+            float bw = (436 - 5 * 6) / 6f;
             for (int i = 0; i < labels.Length; i++)
             {
                 var b = Btn(root, "Nav" + i, labels[i], 1, acts[i], 12);
-                Place((RectTransform)b.transform, 22 + i * (bw + 7), 920, bw, 32);
-                if (i == 2) tPin = b.GetComponentInChildren<TMP_Text>();
-                if (i == 4) tFull = b.GetComponentInChildren<TMP_Text>();
+                Place((RectTransform)b.transform, 22 + i * (bw + 6), 920, bw, 32);
+                if (i == 3) tPin = b.GetComponentInChildren<TMP_Text>();
+                if (i == 5) tFull = b.GetComponentInChildren<TMP_Text>();
                 lowerInfo.Add(((RectTransform)b.transform, ((RectTransform)b.transform).anchoredPosition));
             }
             foreach (var rtx in new[] { setupGroup, runGroup, tile1, tile2, tile3, road })
@@ -766,7 +770,8 @@ namespace VanGio
             Set(mTime, time);
             string state = !t.active ? "Sẵn sàng tu luyện"
                 : (Running ? "Đang tu luyện" : "Tạm dừng") + (string.IsNullOrEmpty(t.task) ? "" : " · " + t.task);
-            Set(tState, state);
+            Set(tState, Running && previewH < 0 ? state + " · " + FormationStatus() : state);
+            RenderGardenLive();
             Set(mState, state);
             WinWindow.SetTitle(t.active ? $"{time} · {(string.IsNullOrEmpty(t.task) ? "Tu luyện" : t.task)} — Vạn Giờ Tu Tiên" : Application.productName);
 
@@ -882,7 +887,7 @@ namespace VanGio
             int n = 0;
             var d = DateTime.Now.Date;
             if (TodayMs() < 60000) d = d.AddDays(-1);
-            while (S.GetDay(d) >= 60000) { n++; d = d.AddDays(-1); }
+            while (Worked(d)) { n++; d = d.AddDays(-1); }
             return n;
         }
 
@@ -1019,6 +1024,9 @@ namespace VanGio
                 Celebrate(RealmData.LevelOf(TotalH()));
             });
             if (previewH >= 0) Wide("Về dữ liệu thật", 2, ExitPreview);
+
+            Sub(content, "Gia viên · ghi vào dữ liệu thật");
+            GardenAdmin(Wide);
 
             Sub(content, "Chọn cảnh giới");
             var cur = RealmData.LevelOf(TotalH());
@@ -1295,9 +1303,10 @@ namespace VanGio
                 if (ms < 60000 || ms > 24 * HourMs) { Toast("Nhập từ 1 phút đến 24 giờ"); return; }
                 var before = RealmData.LevelOf(S.totalMs / (double)HourMs);
                 S.Record(ms, task.text, DateTime.Now, true);
+                var rw = GrantFocus(ms, 0, true);
                 var after = RealmData.LevelOf(S.totalMs / (double)HourMs);
                 Save(); CloseCard(); RefreshStatic(); RenderLive();
-                Toast("Đã ghi thêm " + Dur(ms));
+                Toast($"Đã ghi thêm {Dur(ms)} · +{Num(rw.Total, 0)} linh thạch");
                 if (after.idx > before.idx) { S.lastLevel = after.idx; Save(); Celebrate(after); }
             });
             CButton("Hủy", 1, CloseCard);
