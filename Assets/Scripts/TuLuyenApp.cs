@@ -30,7 +30,7 @@ namespace VanGio
         [Tooltip("Video vòng lặp cho từng cảnh giới, phát khi đang tu luyện.")]
         public VideoClip[] realmVideo = new VideoClip[10];
 
-        [Tooltip("Vật liệu VanGio/UICircleFeather: cắt tròn, mờ mép cho video.")]
+        [Tooltip("Không còn dùng: tranh giờ phủ kín màn hình. Giữ lại để cảnh cũ không báo lỗi.")]
         public Material circleMaterial;
 
         const float RefW = 480, RefH = 960, MiniW = 360, MiniH = 130, WideW = 1600, WideH = 900;
@@ -55,7 +55,12 @@ namespace VanGio
         RectTransform canvasRT, mainRoot, miniRoot, fxLayer, modalLayer;
         TMP_Text tName, tRealm, tTotal, tTuvi, tTuviHint, tTime, tState, tToday, tGoal, tStreak, tWeek, tRoad, tRoadHint, tPause, tPin;
         RectTransform tuviFill, goalFill, roadFill, setupGroup, runGroup, recentRow;
-        Image ring, aura, figure, portrait, bgGlow, flash, mountains;
+        Image ring, ringTrack, aura, figure, portrait, bgGlow, flash, mountains;
+        Image shadeAll, shadeRight, shadeBottom;
+        RectTransform backdrop, artRT, artFocus;
+        bool hasArt;
+        // Vị trí nhân vật trong tranh (tỉ lệ theo chiều ngang, tính từ trái) và đan điền (tính từ dưới lên)
+        const float ArtCharU = .461f, ArtFocusU = .47f, ArtFocusV = .21f;
         TMP_InputField taskInput;
         TMP_Text mRealm, mTime, mState, mMainBtn;
         RectTransform mFill;
@@ -123,7 +128,7 @@ namespace VanGio
             var cam = Camera.main;
             if (cam != null) cam.backgroundColor = BgCol;
 
-            vrt = new RenderTexture(640, 640, 0, RenderTextureFormat.ARGB32) { name = "RealmVideo" };
+            vrt = new RenderTexture(1280, 720, 0, RenderTextureFormat.ARGB32) { name = "RealmVideo" };
             vrt.Create();
             vp = gameObject.AddComponent<VideoPlayer>();
             vp.playOnAwake = false;
@@ -154,7 +159,13 @@ namespace VanGio
             }
         }
 
-        void OnApplicationQuit() => Save();
+        /// <summary>Đóng app thì tạm dừng buổi tu luyện, để thời gian lúc tắt máy không bị tính vào.</summary>
+        void OnApplicationQuit()
+        {
+            var t = S.timer;
+            if (t.active && t.sinceTicks != 0) { t.accMs = SessionMs(); t.sinceTicks = 0; }
+            Save();
+        }
         void OnApplicationPause(bool p) { if (p) Save(); }
         float lastSaveWarn = -999;
         void Save()
@@ -400,6 +411,29 @@ namespace VanGio
             go.AddComponent<GraphicRaycaster>();
             canvasRT = (RectTransform)go.transform;
 
+            // Tranh cảnh giới phủ kín màn hình, chữ nằm đè lên trên
+            backdrop = NewRT("Backdrop", canvasRT);
+            Stretch(backdrop);
+            artRT = NewRT("Art", backdrop);
+            artRT.anchorMin = artRT.anchorMax = artRT.pivot = Vector2.zero;
+            portrait = Img(artRT, "Still", null, Color.white);
+            Stretch(portrait.rectTransform);
+            videoImg = NewRT("Video", artRT).gameObject.AddComponent<RawImage>();
+            Stretch(videoImg.rectTransform);
+            videoImg.texture = vrt;
+            videoImg.raycastTarget = false;
+            videoImg.color = new Color(1, 1, 1, 0);
+            videoImg.enabled = false;
+            artFocus = NewRT("Focus", artRT);
+            artFocus.anchorMin = artFocus.anchorMax = new Vector2(ArtFocusU, ArtFocusV);
+            artFocus.sizeDelta = Vector2.zero;
+            var shadeCol = new Color(BgCol.r, BgCol.g, BgCol.b, 1);
+            shadeAll = Img(backdrop, "ShadeAll", null, new Color(shadeCol.r, shadeCol.g, shadeCol.b, .18f));
+            Stretch(shadeAll.rectTransform);
+            shadeRight = Img(backdrop, "ShadeRight", Gfx.Ramp(true, .3f), new Color(shadeCol.r, shadeCol.g, shadeCol.b, .86f));
+            shadeBottom = Img(backdrop, "ShadeBottom", Gfx.Ramp(false, .7f), new Color(shadeCol.r, shadeCol.g, shadeCol.b, .9f));
+            backdrop.gameObject.SetActive(false);
+
             mountains = Img(canvasRT, "Mountains", sMount, Color.white);
             var mount = mountains;
             var mrt = mount.rectTransform;
@@ -478,24 +512,8 @@ namespace VanGio
             aura.rectTransform.pivot = new Vector2(.5f, .5f);
             aura.rectTransform.anchoredPosition = new Vector2(rx + rs / 2, -(ry + rs / 2));
             Tint(aura, .5f);
-            var track = Img(root, "RingTrack", sRing, new Color(1, 1, 1, .07f));
-            Place(track.rectTransform, rx, ry, rs, rs);
-            portrait = Img(root, "Portrait", null, Color.white);
-            Place(portrait.rectTransform, rx + 2, ry + 2, rs - 4, rs - 4);
-            portrait.rectTransform.pivot = new Vector2(.5f, .5f);
-            portrait.rectTransform.anchoredPosition = new Vector2(rx + rs / 2, -(ry + rs / 2));
-            portrait.preserveAspect = true;
-            portrait.gameObject.SetActive(false);
-            var vgo = NewRT("PortraitVideo", root);
-            videoImg = vgo.gameObject.AddComponent<RawImage>();
-            videoImg.texture = vrt;
-            videoImg.material = circleMaterial;
-            videoImg.raycastTarget = false;
-            videoImg.color = new Color(1, 1, 1, 0);
-            videoImg.enabled = false;
-            Place(vgo, rx + 2, ry + 2, rs - 4, rs - 4);
-            vgo.pivot = new Vector2(.5f, .5f);
-            vgo.anchoredPosition = new Vector2(rx + rs / 2, -(ry + rs / 2));
+            ringTrack = Img(root, "RingTrack", sRing, new Color(1, 1, 1, .07f));
+            Place(ringTrack.rectTransform, rx, ry, rs, rs);
             ring = Img(root, "Ring", sRing, Color.white);
             Place(ring.rectTransform, rx, ry, rs, rs);
             ring.type = Image.Type.Filled;
@@ -592,12 +610,28 @@ namespace VanGio
             if (mini) return;
             scaler.referenceResolution = w ? new Vector2(WideW, WideH) : new Vector2(RefW, RefH);
             Center(mainRoot, w ? WideW : RefW, w ? WideH : RefH);
-            const float sA = 1.9f, sI = 1.25f, lift = 380;
+            const float sA = 1.9f, sI = 1.25f, lift = 276;
             altarG.localScale = Vector3.one * (w ? sA : 1);
             altarG.anchoredPosition = w ? new Vector2(-330, 30) - sA * new Vector2(0, 147) : Vector2.zero;
             infoG.localScale = Vector3.one * (w ? sI : 1);
-            infoG.anchoredPosition = w ? new Vector2(400, 0) - sI * new Vector2(0, 185) : Vector2.zero;
+            infoG.anchoredPosition = w ? new Vector2(400, 0) - sI * new Vector2(0, 133) : Vector2.zero;
             foreach (var (rt, pos) in lowerInfo) rt.anchoredPosition = pos + (w ? new Vector2(0, lift) : Vector2.zero);
+
+            // Màn ngang: đồng hồ nằm trong cột thông tin, không che nhân vật trong tranh
+            tTime.rectTransform.SetParent(w ? infoG : altarG, false);
+            tState.rectTransform.SetParent(w ? infoG : altarG, false);
+            if (w)
+            {
+                Place(tTime.rectTransform, 20, 192, 440, 76);
+                Place(tState.rectTransform, 22, 268, 436, 24);
+            }
+            else
+            {
+                Place(tTime.rectTransform, 0, 482, RefW, 66);
+                Place(tState.rectTransform, 20, 548, RefW - 40, 24);
+            }
+            tTime.fontSize = w ? 64 : 54;
+            tTime.alignment = tState.alignment = w ? TextAlignmentOptions.Left : TextAlignmentOptions.Center;
         }
 
         void ToggleFull()
@@ -717,8 +751,7 @@ namespace VanGio
             curRealm = L.r;
             var art = ArtFor(L.r);
             if (art != null && portrait.sprite != art) portrait.sprite = art;
-            portrait.gameObject.SetActive(art != null);
-            figure.gameObject.SetActive(art == null);
+            SetArtMode(art != null);
             float auraA = max ? 1 : .45f + L.s * .15f;
             SetTintAlpha(aura, .55f * auraA);
 
@@ -767,14 +800,24 @@ namespace VanGio
         void UpdateVideo(float dt)
         {
             var clip = VideoFor(curRealm);
-            if (clip == null || circleMaterial == null)
+            if (clip == null)
             {
                 if (vp.isPlaying) vp.Stop();
                 videoAlpha = 0;
             }
             else
             {
-                if (vp.clip != clip) { vp.clip = clip; vp.Prepare(); }
+                if (vp.clip != clip)
+                {
+                    vp.clip = clip;
+                    if (clip.width > 0 && (vrt.width != clip.width || vrt.height != clip.height))
+                    {
+                        vrt.Release();
+                        vrt.width = (int)clip.width; vrt.height = (int)clip.height;
+                        vrt.Create();
+                    }
+                    vp.Prepare();
+                }
                 bool want = Running && !mini;
                 if (want)
                 {
@@ -788,6 +831,45 @@ namespace VanGio
             videoImg.enabled = videoAlpha > 0.001f;
             videoImg.color = new Color(1, 1, 1, videoAlpha);
         }
+
+        /// <summary>Có tranh: tranh phủ kín màn hình, bỏ vòng tròn và hình vẽ đơn giản.</summary>
+        void SetArtMode(bool on)
+        {
+            if (hasArt == on && backdrop.gameObject.activeSelf == (on && !mini)) return;
+            hasArt = on;
+            backdrop.gameObject.SetActive(on && !mini);
+            mountains.gameObject.SetActive(!on && !mini);
+            foreach (var g in new Graphic[] { ring, ringTrack, aura, bgGlow })
+                g.gameObject.SetActive(!on);
+            figure.gameObject.SetActive(!on);
+        }
+
+        /// <summary>Phóng tranh vừa kín màn hình (cắt bớt mép). Màn ngang: đẩy nhân vật sang trái
+        /// để chừa chỗ cho bảng thông tin bên phải.</summary>
+        void LayoutBackdrop()
+        {
+            if (!hasArt || mini) return;
+            var r = canvasRT.rect;
+            float W = r.width, H = r.height;
+            if (W <= 1 || H <= 1) return;
+            float aspect = 16f / 9f;
+            if (portrait.sprite != null) aspect = portrait.sprite.rect.width / portrait.sprite.rect.height;
+            else if (vp.clip != null && vp.clip.height > 0) aspect = vp.clip.width / (float)vp.clip.height;
+            bool w = W > H * 1.05f;
+            float bw = Mathf.Max(W, H * aspect) * (w ? 1.2f : 1f), bh = bw / aspect;
+            float left = Mathf.Clamp((w ? .35f : .5f) * W - ArtCharU * bw, W - bw, 0);
+            float bottom = (H - bh) / 2;
+            artRT.anchoredPosition = new Vector2(left, bottom);
+            artRT.sizeDelta = new Vector2(bw, bh);
+
+            shadeRight.gameObject.SetActive(w);
+            var sr = shadeRight.rectTransform;
+            sr.anchorMin = new Vector2(.42f, 0); sr.anchorMax = Vector2.one; sr.offsetMin = sr.offsetMax = Vector2.zero;
+            var sb = shadeBottom.rectTransform;
+            sb.anchorMin = Vector2.zero; sb.anchorMax = new Vector2(1, w ? .34f : .62f); sb.offsetMin = sb.offsetMax = Vector2.zero;
+        }
+
+        void LateUpdate() => LayoutBackdrop();
 
         int Streak()
         {
@@ -850,8 +932,6 @@ namespace VanGio
                 float b = 1 + .07f * Mathf.Sin(Time.unscaledTime * Mathf.PI * 2 / 4f);
                 if (!flash.gameObject.activeSelf) aura.rectTransform.localScale = Vector3.one * b;
                 mAura.rectTransform.localScale = Vector3.one * b;
-                portrait.rectTransform.localScale = Vector3.one * (1 + (b - 1) * .2f);
-                videoImg.rectTransform.localScale = portrait.rectTransform.localScale;
             }
 
             UpdateMotes(dt);
@@ -873,7 +953,7 @@ namespace VanGio
         // ======================================================================
         Vector2 RingCenter()
         {
-            Vector3 w = ring.rectTransform.TransformPoint(ring.rectTransform.rect.center);
+            Vector3 w = hasArt ? artFocus.position : ring.rectTransform.TransformPoint(ring.rectTransform.rect.center);
             if (mini) w = mAura.rectTransform.TransformPoint(mAura.rectTransform.rect.center);
             return fxLayer.InverseTransformPoint(w);
         }
@@ -928,7 +1008,8 @@ namespace VanGio
             mainRoot.gameObject.SetActive(!on);
             miniRoot.gameObject.SetActive(on);
             fxLayer.gameObject.SetActive(!on);
-            mountains.gameObject.SetActive(!on);
+            mountains.gameObject.SetActive(!on && !hasArt);
+            backdrop.gameObject.SetActive(!on && hasArt);
             if (on)
             {
                 scaler.referenceResolution = new Vector2(MiniW, MiniH);

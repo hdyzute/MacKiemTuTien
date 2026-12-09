@@ -93,7 +93,7 @@ namespace VanGio.EditorTools
                 string path = $"{ArtFolder}/realm_{i}.png";
                 var imp = AssetImporter.GetAtPath(path) as TextureImporter;
                 if (imp == null) { app.realmArt[i] = null; continue; }
-                bool dirty = imp.textureType != TextureImporterType.Sprite || imp.mipmapEnabled || imp.maxTextureSize != 1024
+                bool dirty = imp.textureType != TextureImporterType.Sprite || imp.mipmapEnabled || imp.maxTextureSize != 2048
                              || imp.textureCompression != TextureImporterCompression.CompressedHQ;
                 if (dirty)
                 {
@@ -101,7 +101,7 @@ namespace VanGio.EditorTools
                     imp.spriteImportMode = SpriteImportMode.Single;
                     imp.mipmapEnabled = false;
                     imp.alphaIsTransparency = true;
-                    imp.maxTextureSize = 1024;
+                    imp.maxTextureSize = 2048;
                     imp.textureCompression = TextureImporterCompression.CompressedHQ;
                     imp.SaveAndReimport();
                 }
@@ -140,12 +140,15 @@ namespace VanGio.EditorTools
         }
 
         [MenuItem("Vạn Giờ/Build bản Windows")]
-        public static string BuildWindows()
+        public static string BuildWindows() => BuildWindowsTo("Build");
+
+        /// <summary>Build vào thư mục khác, dùng khi bản trong Build đang chạy và bị khóa.</summary>
+        public static string BuildWindowsTo(string folder)
         {
             var opts = new BuildPlayerOptions
             {
                 scenes = new[] { ScenePath },
-                locationPathName = "Build/VanGioTuTien.exe",
+                locationPathName = folder + "/VanGioTuTien.exe",
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.None
             };

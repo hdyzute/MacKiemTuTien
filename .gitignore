@@ -31,3 +31,4 @@ crashlytics-build.properties
 *.VC.db
 .DS_Store
 /[Ss]creenshots/
+/Build_next/

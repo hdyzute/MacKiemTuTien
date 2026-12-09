@@ -24,6 +24,23 @@ namespace VanGio
 
         static float Sat(float x) => x < 0 ? 0 : x > 1 ? 1 : x;
 
+        /// <summary>Dải mờ dần: trong suốt ở đầu, đặc dần tới hết đoạn k rồi giữ nguyên.
+        /// Ngang: tăng từ trái sang phải. Dọc: tăng từ trên xuống dưới.</summary>
+        public static Sprite Ramp(bool horizontal, float k)
+        {
+            const int n = 256;
+            var t = horizontal ? Tex(n, 1) : Tex(1, n);
+            var px = new Color32[n];
+            for (int i = 0; i < n; i++)
+            {
+                float x = horizontal ? i / (n - 1f) : 1 - i / (n - 1f);
+                float a = Mathf.SmoothStep(0, 1, Sat(x / k));
+                px[i] = new Color32(255, 255, 255, (byte)Mathf.RoundToInt(a * 255));
+            }
+            t.SetPixels32(px);
+            return Make(t);
+        }
+
         /// <summary>Khung bo góc trắng, dùng 9-slice.</summary>
         public static Sprite RoundRect(int radius = 18)
         {
