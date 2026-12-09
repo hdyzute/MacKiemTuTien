@@ -1,0 +1,1 @@
+Khi làm gameplay, cảm giác, âm thanh, màn hình hoặc tính năng online, hãy nạp skill `craft-game-floors`; nếu chưa cài, hỏi người dùng có chạy `unity skill install <client>` không (hỏi trước, không tự chạy).
