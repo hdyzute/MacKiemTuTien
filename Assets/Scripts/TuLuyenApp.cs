@@ -62,7 +62,7 @@ namespace VanGio
         // Vị trí nhân vật trong tranh (tỉ lệ theo chiều ngang, tính từ trái) và đan điền (tính từ dưới lên)
         const float ArtFocusU = .47f, ArtFocusV = .21f;
         // Giữa thân nhân vật trong từng tranh (0 = Luyện Khí, 1 = Trúc Cơ...), tính theo chiều ngang từ trái
-        static readonly float[] ArtCharU = { .461f, .44f, .44f, .45f, .46f };
+        static readonly float[] ArtCharU = { .461f, .44f, .44f, .45f, .46f, .46f };
         float CharU() { int i = ArtIndex(curRealm); return i >= 0 && i < ArtCharU.Length ? ArtCharU[i] : .45f; }
         TMP_InputField taskInput;
         TMP_Text mRealm, mTime, mState, mMainBtn;
