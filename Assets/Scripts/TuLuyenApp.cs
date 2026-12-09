@@ -210,7 +210,7 @@ namespace VanGio
             if (t.sinceTicks != 0) ms += (long)((DateTime.UtcNow.Ticks - t.sinceTicks) / 10000.0 * speed);
             return Math.Max(0, ms);
         }
-        double TotalH() => (S.totalMs + SessionMs()) / (double)HourMs;
+        double TotalH() => previewH >= 0 ? previewH : (S.totalMs + SessionMs()) / (double)HourMs;
         long TodayMs() => S.GetDay(DateTime.Now) + SessionMs();
         bool Running => S.timer.active && S.timer.sinceTicks != 0;
 
@@ -302,6 +302,7 @@ namespace VanGio
         // ======================================================================
         void CheckLevel()
         {
+            if (previewH >= 0) return; // chế độ thử: không lưu, không tự ăn mừng
             var L = RealmData.LevelOf(TotalH());
             if (L.idx > S.lastLevel) { S.lastLevel = L.idx; Save(); Celebrate(L); }
             else if (L.idx < S.lastLevel) { S.lastLevel = L.idx; Save(); }
@@ -821,7 +822,7 @@ namespace VanGio
                     }
                     vp.Prepare();
                 }
-                bool want = Running && !mini;
+                bool want = (Running || previewH >= 0) && !mini;
                 if (want)
                 {
                     if (vp.isPrepared) { if (!vp.isPlaying) vp.Play(); }
@@ -950,7 +951,119 @@ namespace VanGio
 #if ENABLE_INPUT_SYSTEM
             var kb = UnityEngine.InputSystem.Keyboard.current;
             if (kb != null && kb.f11Key.wasPressedThisFrame) ToggleFull();
+            if (kb != null && kb.f9Key.wasPressedThisFrame) { if (tourCo != null) StopTour(true); else OpenAdmin(); }
+            if (kb != null && kb.escapeKey.wasPressedThisFrame && tourCo != null) StopTour(true);
 #endif
+        }
+
+        // ======================================================================
+        // Admin: thử cảnh giới (F9). Chỉ đổi phần hiển thị, không ghi vào dữ liệu thật.
+        // ======================================================================
+        double previewH = -1;
+        TMP_Text tPreview;
+        Coroutine tourCo;
+
+        static double StageHours(int r, int s)
+        {
+            if (r >= RealmData.Last) return RealmData.GoalHours + 1;
+            double a = RealmData.Realms[r].from, span = (RealmData.Realms[r + 1].from - a) / 4.0;
+            return a + span * (s + .35);
+        }
+
+        void SetPreview(double h)
+        {
+            previewH = h;
+            if (tPreview == null)
+            {
+                var bg = Img(canvasRT, "PreviewBadge", sRound, new Color(.04f, .05f, .07f, .82f), true);
+                Round(bg, 12);
+                var rt = bg.rectTransform;
+                rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0, 1);
+                rt.anchoredPosition = new Vector2(16, -14);
+                rt.sizeDelta = new Vector2(430, 32);
+                bg.transform.SetSiblingIndex(modalLayer.GetSiblingIndex());
+                tPreview = Txt(rt, "Text", "", 14, Gold, TextAlignmentOptions.MidlineLeft, false, true);
+                Stretch(tPreview.rectTransform, 14, 0, 10, 0);
+                tPreview.raycastTarget = false;
+            }
+            tPreview.text = h < 0 ? "" : "CHẾ ĐỘ THỬ · không lưu · F9 để đổi hoặc thoát";
+            tPreview.transform.parent.gameObject.SetActive(h >= 0);
+            RenderLive();
+        }
+
+        void ExitPreview()
+        {
+            if (tourCo != null) { StopCoroutine(tourCo); tourCo = null; }
+            SetPreview(-1);
+            CloseCard();
+            Toast("Đã về dữ liệu thật");
+        }
+
+        void OpenAdmin()
+        {
+            if (mini) SetMini(false);
+            var content = OpenPage("Admin · Thử cảnh giới");
+            var note = Txt(content, "Note", "Chỉ đổi phần hiển thị để xem tranh, video và màu của từng cảnh giới. Số giờ thật không thay đổi.", 13, Muted);
+            note.gameObject.AddComponent<LayoutElement>().preferredHeight = 40;
+
+            void Wide(string label, int style, Action act)
+            {
+                var b = Btn(content, "Admin", label, style, act, 14);
+                b.gameObject.AddComponent<LayoutElement>().preferredHeight = 42;
+            }
+            Wide("Tự chạy qua 10 cảnh giới", 0, () => { CloseCard(); tourCo = StartCoroutine(Tour()); });
+            Wide("Thử hiệu ứng đột phá", 1, () =>
+            {
+                CloseCard();
+                if (previewH < 0) SetPreview(StageHours(RealmData.LevelOf(TotalH()).r, 0));
+                Celebrate(RealmData.LevelOf(TotalH()));
+            });
+            if (previewH >= 0) Wide("Về dữ liệu thật", 2, ExitPreview);
+
+            Sub(content, "Chọn cảnh giới");
+            var cur = RealmData.LevelOf(TotalH());
+            for (int r = 0; r < RealmData.Realms.Length; r++)
+            {
+                var R = RealmData.Realms[r];
+                var row = NewRT("Realm" + r, content);
+                row.gameObject.AddComponent<LayoutElement>().preferredHeight = 36;
+                var hl = row.gameObject.AddComponent<HorizontalLayoutGroup>();
+                hl.spacing = 6; hl.childAlignment = TextAnchor.MiddleLeft;
+                hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false;
+                var n = Txt(row, "Name", R.name, 14, R.color, TextAlignmentOptions.MidlineLeft, true);
+                var nle = n.gameObject.AddComponent<LayoutElement>(); nle.preferredWidth = 96; nle.minWidth = 96;
+                int stages = r == RealmData.Last ? 1 : 4;
+                for (int st = 0; st < stages; st++)
+                {
+                    int rr = r, ss = st;
+                    string label = stages == 1 ? "Phi thăng" : new[] { "Sơ", "Trung", "Hậu", "Viên mãn" }[st];
+                    bool isCur = previewH >= 0 && cur.r == r && (stages == 1 || cur.s == st);
+                    var b = Btn(row, "Stage", label, isCur ? 0 : 1, () => { CloseCard(); SetPreview(StageHours(rr, ss)); }, 12);
+                    var le = b.gameObject.AddComponent<LayoutElement>(); le.flexibleWidth = 1; le.preferredHeight = 32;
+                }
+            }
+        }
+
+        IEnumerator Tour()
+        {
+            for (int r = 0; r < RealmData.Realms.Length; r++)
+            {
+                SetPreview(StageHours(r, 0));
+                if (tPreview != null) tPreview.text = $"CHẾ ĐỘ THỬ · tự chạy {r + 1}/{RealmData.Realms.Length} · F9 hoặc Esc để dừng";
+                target = RealmData.Realms[r].color;
+                Play(r == RealmData.Last);
+                StartCoroutine(FlashFx(r == RealmData.Last));
+                Burst();
+                yield return new WaitForSecondsRealtime(6f);
+            }
+            tourCo = null;
+            ExitPreview();
+        }
+
+        void StopTour(bool exit)
+        {
+            if (tourCo != null) { StopCoroutine(tourCo); tourCo = null; }
+            if (exit) ExitPreview();
         }
 
         // ======================================================================
