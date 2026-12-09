@@ -62,12 +62,12 @@ namespace VanGio
         // Vị trí nhân vật trong tranh (tỉ lệ theo chiều ngang, tính từ trái) và đan điền (tính từ dưới lên)
         const float ArtFocusU = .47f, ArtFocusV = .21f;
         // Giữa thân nhân vật trong từng tranh (0 = Luyện Khí, 1 = Trúc Cơ...), tính theo chiều ngang từ trái
-        static readonly float[] ArtCharU = { .461f, .44f, .44f, .45f, .46f, .46f, .45f, .46f };
-        // Độ phóng tranh ở màn ngang; Hợp Thể phóng ít vì pháp tướng cao sát mép trên
-        static readonly float[] ArtZoom = { 1.1f, 1.1f, 1.1f, 1.1f, 1.1f, 1.1f, 1.06f, 1.1f };
+        static readonly float[] ArtCharU = { .461f, .44f, .44f, .45f, .46f, .46f, .45f, .46f, .44f };
+        // Độ phóng tranh ở màn ngang; Hợp Thể và Độ Kiếp phóng ít để giữ pháp tướng và mây kiếp sát mép trên
+        static readonly float[] ArtZoom = { 1.1f, 1.1f, 1.1f, 1.1f, 1.1f, 1.1f, 1.06f, 1.1f, 1.03f };
         float Zoom() { int i = ArtIndex(curRealm); return i >= 0 && i < ArtZoom.Length ? ArtZoom[i] : 1.1f; }
         // Độ tối của dải che sau cột chữ bên phải; Đại Thừa có nền vàng sáng nên che đậm hơn
-        static readonly float[] ArtShadeR = { .86f, .86f, .86f, .86f, .86f, .86f, .86f, .95f };
+        static readonly float[] ArtShadeR = { .86f, .86f, .86f, .86f, .86f, .86f, .86f, .95f, .86f };
         float ShadeR() { int i = ArtIndex(curRealm); return i >= 0 && i < ArtShadeR.Length ? ArtShadeR[i] : .86f; }
         float CharU() { int i = ArtIndex(curRealm); return i >= 0 && i < ArtCharU.Length ? ArtCharU[i] : .45f; }
         TMP_InputField taskInput;
