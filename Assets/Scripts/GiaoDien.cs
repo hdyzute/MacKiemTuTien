@@ -111,7 +111,13 @@ namespace MacKiem
                 }
                 kills.text = "Diệt <b>" + G.Kills + "</b> yêu ma";
                 var sb = new System.Text.StringBuilder();
-                for (int i = 0; i < 5; i++) if (G.sk[i] > 0) sb.Append(TranDau.SK[i].n).Append(" <color=#3F8F7A>").Append(G.sk[i]).Append("</color>\n");
+                string hexVang = ColorUtility.ToHtmlStringRGB(Palette.Vang);
+                for (int i = 0; i < 5; i++)
+                {
+                    if (i == TranDau.KIEM && G.DaVanKiem) sb.Append("<color=#").Append(hexVang).Append("><b>").Append(TranDau.SK[TranDau.TH_KIEM].n).Append("</b></color>\n");
+                    else if (i == TranDau.LOI && G.DaLoiNguc) sb.Append("<color=#").Append(hexVang).Append("><b>").Append(TranDau.SK[TranDau.TH_LOI].n).Append("</b></color>\n");
+                    else if (G.sk[i] > 0) sb.Append(TranDau.SK[i].n).Append(" <color=#3F8F7A>").Append(G.sk[i]).Append("</color>\n");
+                }
                 skills.text = sb.ToString();
                 hint.text = "WASD di chuyển · Esc tạm dừng · T tự di chuyển: " + (G.tuDong ? "<color=#3F8F7A>bật</color>" : "tắt");
             }
@@ -164,10 +170,20 @@ namespace MacKiem
             pickIds.Clear(); pickIds.AddRange(ids);
             pickHead.text = string.IsNullOrEmpty(tieuDe) ? "Lên " + G.RealmName : tieuDe;
             for (int i = pickRow.childCount - 1; i >= 0; i--) Destroy(pickRow.GetChild(i).gameObject);
+            string hexVang = ColorUtility.ToHtmlStringRGB(Palette.Vang);
             for (int i = 0; i < ids.Count; i++)
             {
                 int id = ids[i], idx = i;
-                var b = Btn(pickRow, "<color=#B8342A>" + (i + 1) + "</color>  <b>" + TranDau.SK[id].n + "</b>\n<size=64%><color=#3F8F7A>Tầng " + (G.sk[id] + 1) + "</color>   <color=#5A5048>" + TranDau.SK[id].d + "</color></size>", () => Pick(idx), 30);
+                bool th = TranDau.LaTienHoa(id);
+                string nhan = th
+                    ? "<color=#" + hexVang + ">" + (i + 1) + "  <b>" + TranDau.SK[id].n + "</b></color>\n<size=64%><color=#" + hexVang + ">Tiến hóa</color>   <color=#5A5048>" + TranDau.SK[id].d + "</color></size>"
+                    : "<color=#B8342A>" + (i + 1) + "</color>  <b>" + TranDau.SK[id].n + "</b>\n<size=64%><color=#3F8F7A>Tầng " + (G.sk[id] + 1) + "</color>   <color=#5A5048>" + TranDau.SK[id].d + "</color></size>";
+                var b = Btn(pickRow, nhan, () => Pick(idx), 30);
+                if (th)
+                {
+                    var ol = b.gameObject.AddComponent<Outline>(); ol.effectColor = Palette.Vang; ol.effectDistance = new Vector2(4, -4);
+                    var cb = b.colors; cb.normalColor = Color.Lerp(Palette.GiaySang, Palette.Vang, .14f); cb.highlightedColor = Color.Lerp(Palette.GiaySang, Palette.Vang, .26f); cb.selectedColor = cb.highlightedColor; b.colors = cb;
+                }
                 var le = b.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = 396; le.preferredHeight = 170;
                 b.GetComponentInChildren<TMP_Text>().alignment = TextAlignmentOptions.TopLeft;
             }
