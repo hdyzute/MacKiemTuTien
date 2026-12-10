@@ -156,6 +156,20 @@ namespace MacKiem
             return Spr(b.Tex(Color.white), 128);
         });
 
+        /// <summary>Vệt chém hình trăng lưỡi liềm, dày ở giữa, nhọn hai đầu, mở về bên phải. Rộng 1 đơn vị, gốc ở tâm cung.</summary>
+        public static Sprite Crescent() => Get("crescent", () =>
+        {
+            const int N = 128; var b = new Buf(N, N);
+            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
+                {
+                    float dx = x + .5f - N / 2f, dy = y + .5f - N / 2f, r = Mathf.Sqrt(dx * dx + dy * dy), a = Mathf.Atan2(dy, dx) * Mathf.Rad2Deg;
+                    if (Mathf.Abs(a) > 80) continue;
+                    float th = 14 * Mathf.Cos(a / 80 * Mathf.PI / 2), mid = 52 - th * .35f;
+                    b.a[y * N + x] = Mathf.Clamp01(th * .5f + .5f - Mathf.Abs(r - mid)) * Mathf.Clamp01(1.2f - Mathf.Abs(a) / 80);
+                }
+            return Spr(b.Tex(Color.white), N);
+        });
+
         /// <summary>Cặp sừng của yêu ma lớn. Rộng 1 đơn vị, gốc ở giữa đáy.</summary>
         public static Sprite Horns() => Get("horns", () =>
         {
