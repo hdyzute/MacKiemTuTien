@@ -109,6 +109,9 @@ namespace MacKiem
         [Tooltip("Sát thương người chơi nhận khi trúng một tia Lôi Kiếp")] public float loiKiepSatThuong = 32f;
         [Tooltip("Số vòng cảnh báo ở đạo lôi đầu tiên")] public int loiKiepVongGoc = 5;
         [Tooltip("Số vòng cảnh báo tăng thêm sau mỗi đạo lôi")] public int loiKiepVongTang = 3;
+        [Tooltip("Tỉ lệ tốc độ sinh yêu ma trong Lôi Kiếp so với bình thường")] public float loiKiepTiLeSinh = .35f;
+        [Tooltip("Số yêu ma tối đa trên sân trong Lôi Kiếp")] public int loiKiepToiDaQuai = 120;
+        [Tooltip("Sát thương sét Lôi Kiếp gây lên yêu ma")] public float loiKiepSatThuongQuai = 48f;
         [Tooltip("Bật để test nhanh: Lôi Kiếp bắt đầu sau 10 giây")] public bool batDauLoiKiepNgay;
 
         [Header("Công pháp tiến hóa")]
@@ -316,13 +319,19 @@ namespace MacKiem
             moving = m.sqrMagnitude > 0; if (moving) { m.Normalize(); if (Mathf.Abs(m.x) > .2f) rig.face = m.x > 0 ? 1 : -1; }
             p += m * (tocDo * (1 + .12f * sk[THAN]) * dt);
 
-            // yêu ma kéo tới & Ma tướng định kỳ (ngừng sinh khi vào Cửu Cửu Lôi Kiếp)
+            // yêu ma kéo tới & Ma tướng định kỳ (trong Lôi Kiếp vẫn sinh chậm hơn và không sinh Ma tướng)
             if (!DangLoiKiep)
             {
                 float want = Mathf.Min(380, (30 + T * 3.4f) * doKho); acc += dt * (6 + T * .35f) * doKho;
                 while (acc > 1 && en.Count < want) { acc--; Spawn(); }
                 if (acc > 3) acc = 3;
                 if (T >= henMaTuong) { henMaTuong += maTuongChuKy; SpawnMaTuong(); }
+            }
+            else
+            {
+                float want = Mathf.Min(loiKiepToiDaQuai, (30 + T * 3.4f) * doKho); acc += dt * (6 + T * .35f) * doKho * loiKiepTiLeSinh;
+                while (acc > 1 && en.Count < want) { acc--; Spawn(); }
+                if (acc > 3) acc = 3;
             }
 
             foreach (var e in en)
@@ -510,7 +519,7 @@ namespace MacKiem
                 {
                     ruongs.RemoveAt(i); poolRuong.Release(r);
                     am.Phat(am.dotPha, .85f, 0, 0); ui.Flash(Palette.Vang, .4f); Burst(p + Vector2.up * .6f, 18, Palette.Vang, 4);
-                    if (!MoChonCongPhap("Bảo rương Ma tướng")) HoiMauKhiMax();
+                    if (DangLoiKiep || !MoChonCongPhap("Bảo rương Ma tướng")) HoiMauKhiMax();
                     break;
                 }
             }
@@ -562,7 +571,7 @@ namespace MacKiem
                 var cb = canhBaoLoi[i]; cb.t += dt;
                 if (cb.t >= cb.dur)
                 {
-                    Bolt(cb.p, cb.r, 120f, cb.amThanh);
+                    Bolt(cb.p, cb.r, loiKiepSatThuongQuai, cb.amThanh);
                     if (!trungDaoNay && (p - cb.p).magnitude < cb.r + .2f)
                     {
                         trungDaoNay = true;
@@ -714,6 +723,18 @@ namespace MacKiem
         LoaiQuai ChonLoaiQuai()
         {
             if (bangQuai == null || bangQuai.Length == 0) return null;
+            if (DangLoiKiep)
+            {
+                // Trong Lôi Kiếp chỉ sinh Mực yêu và Hồ ly yêu để giữ nhịp chiến đấu
+                LoaiQuai muc = null, ho = null;
+                for (int i = 0; i < bangQuai.Length; i++)
+                {
+                    if (bangQuai[i].id == "mucyeu") muc = bangQuai[i];
+                    else if (bangQuai[i].id == "holy") ho = bangQuai[i];
+                }
+                if (muc != null && ho != null) return Random.value < .65f ? muc : ho;
+                return muc ?? ho ?? bangQuai[0];
+            }
             // Mực yêu giữ trọng số 1,0; mỗi loại đặc biệt đã mở tăng dần từ 0,18 lên 0,375 sau 120s
             // => tới phút 4 (240s), Mực yêu chiếm 1 / (1 + 4*0,375) = 40%.
             float tong = 0;
@@ -904,10 +925,10 @@ namespace MacKiem
             return true;
         }
 
-        void HoiMauKhiMax()
+        void HoiMauKhiMax(bool hienToast = true)
         {
             Hp = Mathf.Min(Max, Hp + Max * hoiMauKhiMax);
-            ui.Toast("Khí huyết sung mãn! +" + Mathf.RoundToInt(hoiMauKhiMax * 100) + "% máu");
+            if (hienToast) ui.Toast("Khí huyết sung mãn! +" + Mathf.RoundToInt(hoiMauKhiMax * 100) + "% máu");
             ui.Flash(Palette.Ngoc, .35f);
             Burst(p + Vector2.up * .6f, 14, Palette.Ngoc, 3.5f);
         }
@@ -915,7 +936,8 @@ namespace MacKiem
         void LevelUp()
         {
             Lv++; Xp -= Need; Need = Mathf.Round(Need * 1.28f + 3);
-            if ((Lv - 1) % 5 == 0)
+            bool dotPha = (Lv - 1) % 5 == 0;
+            if (dotPha)
             {
                 string r = REALMS[Mathf.Min(9, (Lv - 1) / 5)];
                 ui.Toast("Đột phá " + r + "!"); ui.Flash(Palette.Vang, .6f); am.Phat(am.dotPha, 1, 0, 0); Rung(1.2f);
@@ -925,7 +947,7 @@ namespace MacKiem
                 for (int i = 0; i < 3; i++) Burst(p + Vector2.up, 14, i == 0 ? Palette.Vang : i == 1 ? Palette.Ngoc : Palette.Son, 5);
             }
             else { ui.Flash(Palette.Ngoc, .35f); am.Phat(am.linhKhi, .8f, 0, 0); Burst(p + Vector2.up, 18, Palette.Ngoc, 4); }
-            if (!MoChonCongPhap()) HoiMauKhiMax();
+            if (DangLoiKiep || !MoChonCongPhap()) HoiMauKhiMax(!dotPha);
         }
 
         /// <summary>Lĩnh ngộ công pháp đã chọn rồi đánh tiếp.</summary>
