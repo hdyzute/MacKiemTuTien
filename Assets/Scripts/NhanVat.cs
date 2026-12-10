@@ -29,10 +29,35 @@ namespace MacKiem
         public Transform Hand { get; private set; }
         public Transform Chest { get; private set; }
 
-        float dur = 1, t, ph, run;
+        [Header("Chuỗi khung cắt từ video (Resources/NhanVat/hoat_anh.json)")]
+        [Tooltip("Nhân với tốc độ khung của vòng chạy")] public float tocDoChay = 1.6f;
+
+        [System.Serializable] class Clip { public int n; public float fps, px, py, cao; public int ra; }
+        [System.Serializable] class Meta { public Clip dung, chay, chem; }
+        Sprite[] fDung, fChay, fChem; Meta meta;
+        bool HasFrames => fChay != null && fChay.Length > 0;
+
+        float dur = 1, t, ph, run, runT;
         Transform body; SpriteRenderer sr, slash, castRing, hurtSplat;
 
-        public void Play(string a, float d) { Act = a; Au = 0; dur = d; }
+        public void Play(string a, float d)
+        {
+            Act = a; Au = 0; dur = d;
+            if (a == "slash" && fChem != null && fChem.Length > 0) dur = fChem.Length / meta.chem.fps;
+        }
+
+        Sprite[] LoadClip(string name, Clip c)
+        {
+            if (c == null || c.n <= 0) return null;
+            var arr = new Sprite[c.n];
+            for (int i = 0; i < c.n; i++)
+            {
+                var tex = Resources.Load<Texture2D>("NhanVat/" + name + "_" + i.ToString("00"));
+                if (tex == null) return null;
+                arr[i] = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(c.px, c.py), c.cao / chieuCao, 0, SpriteMeshType.FullRect);
+            }
+            return arr;
+        }
 
         /// <summary>Hình từ Resources/NhanVat. "nhanvat": gốc ở giữa chân; "sword": gốc ở chuôi, lưỡi chĩa xuống.</summary>
         public static Sprite SpriteOf(string name)
@@ -52,7 +77,14 @@ namespace MacKiem
             gameObject.AddComponent<SortingGroup>();
             body = new GameObject("Than").transform; body.SetParent(transform, false);
             sr = body.gameObject.AddComponent<SpriteRenderer>(); sr.sprite = SpriteOf("nhanvat"); sr.sortingOrder = 10;
-            float k = sr.sprite ? chieuCao / sr.sprite.bounds.size.y : 1;
+            var json = Resources.Load<TextAsset>("NhanVat/hoat_anh");
+            if (json != null)
+            {
+                meta = JsonUtility.FromJson<Meta>(json.text);
+                fDung = LoadClip("dung", meta.dung); fChay = LoadClip("chay", meta.chay); fChem = LoadClip("chem", meta.chem);
+                if (fDung != null) sr.sprite = fDung[0];
+            }
+            float k = HasFrames || !sr.sprite ? 1 : chieuCao / sr.sprite.bounds.size.y; // khung video đã đúng cỡ nhờ PPU
             body.localScale = Vector3.one * k;
 
             Chest = Child(transform, "Nguc", new Vector3(0, chieuCao * .62f, 0));
@@ -83,6 +115,7 @@ namespace MacKiem
         {
             float dt = Time.deltaTime; if (dt <= 0 || body == null) return;
             t += dt; ph += dt * tanSoChay; run += ((moving ? 1 : 0) - run) * Mathf.Min(1, dt * 9);
+            if (moving) runT += dt; else runT = 0;
             if (Act != null) { Au += dt / dur; if (Au >= 1) Act = null; }
             Apply();
         }
@@ -95,10 +128,19 @@ namespace MacKiem
             float rot = -run * gocNghieng * .8f + run * Mathf.Sin(ph) * gocNghieng * .5f;
             float sy = 1 + (1 - run) * .018f * breathe - run * .07f * land + run * .03f * hop, sx = 1 - (sy - 1) * .6f;
             Color tint = Color.white;
+            bool frames = HasFrames;
+            if (frames)
+            {
+                // Video đã có bước chân và lắc người: code chỉ thêm nhịp thở khi đứng.
+                y = 0; rot = 0; sy = 1 + (1 - run) * .015f * breathe; sx = 1 - (sy - 1) * .6f;
+                if (Act == "slash" && fChem != null) sr.sprite = fChem[Mathf.Clamp((int)(Au * fChem.Length), 0, fChem.Length - 1)];
+                else if (moving) sr.sprite = fChay[(int)(runT * meta.chay.fps * tocDoChay) % fChay.Length];
+                else sr.sprite = fDung != null ? fDung[0] : fChay[0];
+            }
 
             slash.enabled = false; castRing.enabled = false; hurtSplat.enabled = false;
             float u = Au;
-            if (Act == "slash")
+            if (Act == "slash" && !frames)
             {
                 // Lấy đà ngả ra sau, rồi lao về trước thật nhanh, rồi thu về.
                 if (u < .3f) { float q = Sm(u / .3f); rot += 9 * q; sy *= 1 + .05f * q; }
@@ -136,7 +178,7 @@ namespace MacKiem
             }
 
             transform.localScale = new Vector3(face * coThan, coThan, 1);
-            float k = sr.sprite ? chieuCao / sr.sprite.bounds.size.y : 1;
+            float k = HasFrames || !sr.sprite ? 1 : chieuCao / sr.sprite.bounds.size.y; // khung video đã đúng cỡ nhờ PPU
             body.localPosition = new Vector3(x, y, 0);
             body.localRotation = Quaternion.Euler(0, 0, rot);
             body.localScale = new Vector3(k * sx, k * sy, 1);
