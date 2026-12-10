@@ -60,7 +60,7 @@ namespace MacKiem
 
         // ---- mô phỏng ----
         class Quai { public Vector2 p; public float r, hp, spd, dps, hit, tc, ph; public bool big; public GameObject go; public SpriteRenderer body, eyeL, eyeR, horn; }
-        class Kiem { public Vector2 p, v; public float life, dmg; public int pierce; public readonly HashSet<Quai> hit = new(); public GameObject go; public TrailRenderer tr; }
+        class Kiem { public Vector2 p, v; public float life, dmg, wait; public int pierce; public readonly HashSet<Quai> hit = new(); public GameObject go; public TrailRenderer tr; }
         class Linh { public Vector2 p; public float v, t; public SpriteRenderer sr; }
         class Set { public Vector2 p; public float t; public LineRenderer a, b, ring; }
         class Song { public Vector2 p; public float t; public LineRenderer a, b; }
@@ -224,19 +224,27 @@ namespace MacKiem
             if (cdKiem <= 0 && en.Count > 0)
             {
                 cdKiem = Mathf.Max(.22f, .85f - .12f * sk[KIEM]);
-                int n = 1 + (sk[KIEM] >> 1); int fired = 0;
+                int n = 1 + (sk[KIEM] >> 1); int fired = 0, first = shots.Count;
                 en.Sort((x, y) => (x.p - p).sqrMagnitude.CompareTo((y.p - p).sqrMagnitude));
                 for (int i = 0; i < en.Count && fired < n; i++)
                 {
                     var e = en[i]; float d = (e.p - p).magnitude; if (d >= 11) break;
-                    var s = poolK.Get(); s.p = p + new Vector2(0, .9f); s.v = (e.p - s.p).normalized * 17; s.life = .9f; s.dmg = 6 + 3 * sk[KIEM]; s.pierce = sk[KIEM]; s.hit.Clear();
+                    var s = poolK.Get(); s.p = p + new Vector2(0, .9f); s.v = (e.p - s.p).normalized * 17; s.life = .9f; s.dmg = 6 + 3 * sk[KIEM]; s.pierce = sk[KIEM]; s.hit.Clear(); s.wait = 0;
                     s.go.transform.position = s.p; s.tr.Clear(); shots.Add(s); fired++;
                 }
-                if (fired > 0) { if (rig.Act == null) rig.Play("slash", .42f); am.Phat(am.chem, .5f, .08f); if (!moving && en[0].p.x != p.x) rig.face = en[0].p.x > p.x ? 1 : -1; }
+                if (fired > 0)
+                {
+                    if (!moving && en[0].p.x != p.x) rig.face = en[0].p.x > p.x ? 1 : -1;
+                    rig.Play("slash", .42f); am.Phat(am.chem, .5f, .08f);
+                    // Kiếm rời tay đúng lúc vung tới khung ra đòn, không bay trước động tác.
+                    for (int i = first; i < shots.Count; i++) { shots[i].wait = rig.ReleaseDelay; shots[i].go.SetActive(shots[i].wait <= 0); }
+                }
             }
             for (int i = shots.Count - 1; i >= 0; i--)
             {
-                var s = shots[i]; s.p += s.v * dt; s.life -= dt;
+                var s = shots[i];
+                if (s.wait > 0) { s.wait -= dt; if (s.wait > 0) continue; s.p = p + new Vector2(0, .9f); s.go.transform.position = s.p; s.tr.Clear(); s.go.SetActive(true); }
+                s.p += s.v * dt; s.life -= dt;
                 foreach (var e in en)
                 {
                     if (e.hp <= 0 || s.hit.Contains(e)) continue;

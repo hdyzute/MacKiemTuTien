@@ -33,19 +33,43 @@ namespace MacKiem
         [Tooltip("Nhân với tốc độ khung của vòng chạy")] public float tocDoChay = 1.6f;
 
         [System.Serializable] class Clip { public int n; public float fps, px, py, cao; public int ra; }
-        [System.Serializable] class Meta { public Clip dung, chay, chem; }
-        Sprite[] fDung, fChay, fChem; Meta meta;
+        [System.Serializable] class Meta { public Clip dung, chay, chem, niem; }
+        Sprite[] fDung, fChay, fChem, fNiem; Meta meta;
         bool HasFrames => fChay != null && fChay.Length > 0;
 
+        [Tooltip("Tốc độ khung của động tác chém khi đứng yên / khi đang chạy")] public float fpsChemDung = 32, fpsChemChay = 28;
+        [Tooltip("Niệm chú lúc đang chạy diễn nhanh hơn, để chân bớt khựng")] public float nhanNiemKhiChay = 1.5f;
+
         float dur = 1, t, ph, run, runT;
+        int c0, c1;   // khung đầu, khung cuối của cú chém đang diễn
+        /// <summary>Còn bao lâu nữa thì tới khung ra đòn của cú chém vừa bắt đầu (0 nếu không có khung video).</summary>
+        public float ReleaseDelay { get; private set; }
         Transform body; SpriteRenderer sr, slash, castRing, hurtSplat;
 
+        /// <summary>
+        /// Diễn một động tác. "slash" được gọi mỗi lần phóng kiếm: đứng yên thì vung trọn từ lúc giơ kiếm,
+        /// đang chạy thì chỉ diễn nhịp vung ngắn quanh khung ra đòn rồi chạy tiếp.
+        /// </summary>
         public void Play(string a, float d)
         {
-            // Cú chém trong video là tư thế đứng: đang chạy thì bỏ qua để chân không bị khựng (phi kiếm vẫn bay).
-            if (a == "slash" && HasFrames && moving) return;
+            if (HasFrames && a == "slash" && fChem != null)
+            {
+                ReleaseDelay = 0;
+                if (Act == "slash" && Au < .45f) return;           // đang vung dở thì để vung xong
+                if (Act == "cast" && Au < .7f) return;             // không cắt ngang lúc niệm chú
+                int ra = meta.chem.ra > 0 ? meta.chem.ra : fChem.Length / 2;
+                c0 = moving ? Mathf.Max(0, ra - 1) : Mathf.Max(0, ra - 3);
+                c1 = moving ? Mathf.Min(fChem.Length, ra + 4) : fChem.Length;
+                Act = a; Au = 0; dur = (c1 - c0) / (moving ? fpsChemChay : fpsChemDung);
+                ReleaseDelay = (ra - c0) * dur / (c1 - c0);
+                return;
+            }
+            if (HasFrames && a == "cast" && fNiem != null)
+            {
+                Act = a; Au = 0; dur = fNiem.Length / meta.niem.fps / (moving ? nhanNiemKhiChay : 1);
+                return;
+            }
             Act = a; Au = 0; dur = d;
-            if (a == "slash" && fChem != null && fChem.Length > 0) dur = fChem.Length / meta.chem.fps;
         }
 
         Sprite[] LoadClip(string name, Clip c)
@@ -83,7 +107,7 @@ namespace MacKiem
             if (json != null)
             {
                 meta = JsonUtility.FromJson<Meta>(json.text);
-                fDung = LoadClip("dung", meta.dung); fChay = LoadClip("chay", meta.chay); fChem = LoadClip("chem", meta.chem);
+                fDung = LoadClip("dung", meta.dung); fChay = LoadClip("chay", meta.chay); fChem = LoadClip("chem", meta.chem); fNiem = LoadClip("niem", meta.niem);
                 if (fDung != null) sr.sprite = fDung[0];
             }
             float k = HasFrames || !sr.sprite ? 1 : chieuCao / sr.sprite.bounds.size.y; // khung video đã đúng cỡ nhờ PPU
@@ -118,7 +142,6 @@ namespace MacKiem
             float dt = Time.deltaTime; if (dt <= 0 || body == null) return;
             t += dt; ph += dt * tanSoChay; run += ((moving ? 1 : 0) - run) * Mathf.Min(1, dt * 9);
             if (moving) runT += dt; else runT = 0;
-            if (moving && Act == "slash" && HasFrames) Act = null;   // bấm di chuyển giữa lúc chém: chạy ngay
             if (Act != null) { Au += dt / dur; if (Au >= 1) Act = null; }
             Apply();
         }
@@ -136,7 +159,8 @@ namespace MacKiem
             {
                 // Video đã có bước chân và lắc người: code chỉ thêm nhịp thở khi đứng.
                 y = 0; rot = 0; sy = 1 + (1 - run) * .015f * breathe; sx = 1 - (sy - 1) * .6f;
-                if (Act == "slash" && fChem != null) sr.sprite = fChem[Mathf.Clamp((int)(Au * fChem.Length), 0, fChem.Length - 1)];
+                if (Act == "slash" && fChem != null) sr.sprite = fChem[Mathf.Clamp(c0 + (int)(Au * (c1 - c0)), c0, c1 - 1)];
+                else if (Act == "cast" && fNiem != null) sr.sprite = fNiem[Mathf.Clamp((int)(Au * fNiem.Length), 0, fNiem.Length - 1)];
                 else if (moving) sr.sprite = fChay[(int)(runT * meta.chay.fps * tocDoChay) % fChay.Length];
                 else sr.sprite = fDung != null ? fDung[0] : fChay[0];
             }
@@ -162,7 +186,7 @@ namespace MacKiem
             else if (Act == "cast")
             {
                 float w = Sm(Mathf.Min(1, u / .2f)) * (u > .8f ? 1 - Sm((u - .8f) / .2f) : 1);
-                y += .1f * w; rot += 6 * w; sy *= 1 + .04f * w;
+                if (!frames) { y += .1f * w; rot += 6 * w; sy *= 1 + .04f * w; }
                 tint = Color.Lerp(Color.white, new Color(.82f, 1, .93f), w * .6f);
                 if (u > .15f && u < .9f)
                 {

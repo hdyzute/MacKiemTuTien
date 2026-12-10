@@ -36,5 +36,6 @@ meta = {
   'dung': export('dung', '4d044f99', [6], 6, 1),
   'chay': export('chay', '29687413', list(range(73, 98, 2)), 73, 13),
   'chem': export('chem', '4d044f99', [88, 94, 98, 101, 104, 107, 109, 111, 113, 115, 117, 120, 124, 127], 88, 28, {'ra': 6}),
+  'niem': export('niem', '9715bc2c', [347, 349, 351, 353, 356, 362, 370, 378, 385, 389, 392, 395], 347, 24),
 }
 json.dump(meta, open(f'{OUT}/hoat_anh.json', 'w'), indent=1)
