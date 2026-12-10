@@ -146,10 +146,10 @@ namespace MacKiem
         // ======================================================================
         // Chọn công pháp
         // ======================================================================
-        public void ShowPick(List<int> ids)
+        public void ShowPick(List<int> ids, string tieuDe = null)
         {
             pickIds.Clear(); pickIds.AddRange(ids);
-            pickHead.text = "Lên " + G.RealmName;
+            pickHead.text = string.IsNullOrEmpty(tieuDe) ? "Lên " + G.RealmName : tieuDe;
             for (int i = pickRow.childCount - 1; i >= 0; i--) Destroy(pickRow.GetChild(i).gameObject);
             for (int i = 0; i < ids.Count; i++)
             {

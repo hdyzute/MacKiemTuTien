@@ -21,6 +21,8 @@ namespace MacKiem
         public static readonly Color VangDam = Hex("9C7416");   // chữ vàng trên nền giấy
         public static readonly Color Set = Hex("D8ECFF");       // lõi tia sét
         public static readonly Color Nau = Hex("50371A");       // viền tối của giấy
+        public static readonly Color Tim = Hex("7A3E9D");       // độc oa, quỷ hỏa u hồn
+        public static readonly Color TimSang = Hex("C58AF9");   // lõi quỷ hỏa
 
         public static Color A(Color c, float a) { c.a = a; return c; }
         public static Color Hdr(Color c, float k) => new Color(c.r * k, c.g * k, c.b * k, c.a);

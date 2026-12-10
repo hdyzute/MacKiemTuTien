@@ -11,6 +11,21 @@ using Random = UnityEngine.Random;
 namespace MacKiem
 {
     public enum TrangThai { Cho, Choi, ChonCongPhap, TamDung, Thang, Thua }
+    public enum HanhViQuai { DuoiThang, LaoNhanh, KhienTruoc, BanXa, VungDoc }
+
+    [Serializable]
+    public class LoaiQuai
+    {
+        public string id;
+        public string ten;
+        [Tooltip("Máu gốc đầu trận")] public float hpGoc = 8;
+        [Tooltip("Máu cộng thêm mỗi giây trôi qua")] public float hpTheoGiay = .22f;
+        [Tooltip("Tốc độ di chuyển gốc")] public float tocDo = 2.45f;
+        [Tooltip("Sát thương chạm mỗi giây")] public float satThuong = 9;
+        [Tooltip("Bán kính va chạm và kích thước")] public float banKinh = .42f;
+        [Tooltip("Bắt đầu xuất hiện từ giây thứ mấy")] public float tuGiay;
+        public HanhViQuai hanhVi = HanhViQuai.DuoiThang;
+    }
 
     [Serializable]
     public class KyLuc { public int lv = 1; public float t; public int kills; public int thang; }
@@ -24,6 +39,7 @@ namespace MacKiem
     {
         public static TranDau I;
         static bool vaoNgay;  // "Tu luyện lại" thì bỏ qua màn chính
+        static readonly Dictionary<string, Sprite> anhYeuMa = new();
 
         public const int KIEM = 0, LOI = 1, TRAN = 2, HUT = 3, THAN = 4;
         public static readonly string[] REALMS = { "Luyện Khí", "Trúc Cơ", "Kết Đan", "Nguyên Anh", "Hóa Thần", "Luyện Hư", "Hợp Thể", "Đại Thừa", "Độ Kiếp", "Chân Tiên" };
@@ -38,12 +54,53 @@ namespace MacKiem
 
         [Header("Mục tiêu và áp lực")]
         [Tooltip("Trụ được bấy nhiêu giây thì độ kiếp thành công")] public float thoiGianDoKiep = 300;
-        public float khiHuyetToiDa = 100;
-        public float tocDo = 5;
+        [Tooltip("Khí huyết tối đa của người chơi")] public float khiHuyetToiDa = 100;
+        [Tooltip("Tốc độ di chuyển gốc của người chơi")] public float tocDo = 5;
         [Tooltip("Hệ số độ khó: nhân số yêu ma và tốc độ kéo tới")] public float doKho = 1;
+
+        [Header("Bảng loại yêu ma")]
+        [Tooltip("Danh sách 5 loại yêu ma thường và thông số xuất hiện theo thời gian")]
+        public LoaiQuai[] bangQuai =
+        {
+            new LoaiQuai { id = "mucyeu", ten = "Mực yêu", hpGoc = 8, hpTheoGiay = .22f, tocDo = 2.45f, satThuong = 9, banKinh = .42f, tuGiay = 0, hanhVi = HanhViQuai.DuoiThang },
+            new LoaiQuai { id = "holy", ten = "Hồ ly yêu", hpGoc = 10, hpTheoGiay = .24f, tocDo = 2.6f, satThuong = 12, banKinh = .44f, tuGiay = 30, hanhVi = HanhViQuai.LaoNhanh },
+            new LoaiQuai { id = "cuongthi", ten = "Cương thi", hpGoc = 32, hpTheoGiay = .88f, tocDo = 1.45f, satThuong = 14, banKinh = .48f, tuGiay = 60, hanhVi = HanhViQuai.KhienTruoc },
+            new LoaiQuai { id = "uhon", ten = "U hồn", hpGoc = 12, hpTheoGiay = .25f, tocDo = 2.2f, satThuong = 8, banKinh = .42f, tuGiay = 90, hanhVi = HanhViQuai.BanXa },
+            new LoaiQuai { id = "docoa", ten = "Độc oa", hpGoc = 16, hpTheoGiay = .30f, tocDo = 1.9f, satThuong = 10, banKinh = .46f, tuGiay = 120, hanhVi = HanhViQuai.VungDoc },
+        };
+
+        [Header("Hành vi yêu ma")]
+        [Tooltip("Hồ ly: khoảng cách bắt đầu dừng lại lấy đà lao")] public float holyTamLao = 5f;
+        [Tooltip("Hồ ly: thời gian đứng rung báo trước khi lao (giây)")] public float holyThoiGianBao = .6f;
+        [Tooltip("Hồ ly: hệ số nhân tốc độ khi lao")] public float holyHeSoLao = 3f;
+        [Tooltip("Hồ ly: thời gian lao thẳng (giây)")] public float holyThoiGianLao = .5f;
+        [Tooltip("Hồ ly: thời gian nghỉ sau mỗi cú lao (giây)")] public float holyThoiGianNghi = 2f;
+
+        [Tooltip("Cương thi: tỉ lệ giảm sát thương phi kiếm từ phía trước (0,5 = giảm 50%)")] public float cuongThiGiamKhien = .5f;
+
+        [Tooltip("U hồn: khoảng cách tối thiểu muốn giữ với người chơi")] public float uhonTamMin = 6f;
+        [Tooltip("U hồn: khoảng cách tối đa muốn giữ với người chơi")] public float uhonTamMax = 7f;
+        [Tooltip("U hồn: chu kỳ bắn quỷ hỏa (giây)")] public float uhonChuKyBan = 2.5f;
+        [Tooltip("U hồn: tốc độ bay của quả quỷ hỏa")] public float uhonTocDoDan = 4f;
+        [Tooltip("U hồn: thời gian tồn tại của quả quỷ hỏa (giây)")] public float uhonTuoiThoDan = 4f;
+        [Tooltip("U hồn: sát thương khi trúng quả quỷ hỏa")] public float uhonSatThuongDan = 12f;
+
+        [Tooltip("Độc oa: bán kính vũng độc để lại khi chết")] public float docOaBanKinh = 1.4f;
+        [Tooltip("Độc oa: thời gian tồn tại của vũng độc (giây)")] public float docOaThoiGian = 3f;
+        [Tooltip("Độc oa: sát thương mỗi giây khi đứng trong vũng độc")] public float docOaDps = 14f;
+
+        [Header("Yêu ma tinh anh - Ma tướng")]
+        [Tooltip("Giây bắt đầu xuất hiện Ma tướng đầu tiên")] public float maTuongBatDau = 75f;
+        [Tooltip("Chu kỳ xuất hiện Ma tướng tiếp theo (giây)")] public float maTuongChuKy = 60f;
+        [Tooltip("Máu Ma tướng gấp bao nhiêu lần Mực yêu cùng thời điểm")] public float maTuongHeSoMau = 15f;
+        [Tooltip("Kích thước Ma tướng gấp bao nhiêu lần Mực yêu")] public float maTuongHeSoCo = 2f;
+        [Tooltip("Tốc độ di chuyển gốc của Ma tướng")] public float maTuongTocDo = 1.75f;
+        [Tooltip("Sát thương chạm mỗi giây của Ma tướng")] public float maTuongSatThuong = 24f;
+        [Tooltip("Bán kính nhặt bảo rương Ma tướng")] public float banKinhNhatRuong = 1.1f;
+
         [Header("Cảm giác")]
-        public float lucRung = .35f;
-        public float coChuSo = 4.2f;
+        [Tooltip("Độ mạnh rung màn hình")] public float lucRung = .35f;
+        [Tooltip("Cỡ chữ số sát thương bật lên")] public float coChuSo = 4.2f;
 
         public TrangThai State { get; private set; } = TrangThai.Cho;
         public event Action<TrangThai> StateChanged;
@@ -59,8 +116,20 @@ namespace MacKiem
         public int SoQuai => en.Count;
 
         // ---- mô phỏng ----
-        class Quai { public Vector2 p; public float r, hp, spd, dps, hit, tc, ph; public bool big; public GameObject go; public SpriteRenderer body, eyeL, eyeR, horn; }
+        class Quai
+        {
+            public Vector2 p, huongLao;
+            public LoaiQuai loai;
+            public float r, hp, maxHp, spd, dps, hit, tc, ph, face = 1, dem;
+            public int pha; // Hồ ly: 0=đuổi, 1=rung báo, 2=lao, 3=nghỉ
+            public bool big, dungAnh;
+            public GameObject go;
+            public SpriteRenderer body, eyeL, eyeR, horn, haoQuang, thanhNen, thanhMau;
+        }
         class Kiem { public Vector2 p, v; public float life, dmg, wait; public int pierce; public readonly HashSet<Quai> hit = new(); public GameObject go; public TrailRenderer tr; }
+        class DanQuai { public Vector2 p, v; public float t, dmg; public SpriteRenderer sr, loi; }
+        class VungDoc { public Vector2 p; public float r, t, dur, dps; public SpriteRenderer sr, vien; }
+        class Ruong { public Vector2 p; public float t; public SpriteRenderer sr, glow; }
         class Linh { public Vector2 p; public float v, t; public SpriteRenderer sr; }
         class Set { public Vector2 p; public float t; public LineRenderer a, b, ring; }
         class Song { public Vector2 p; public float t; public LineRenderer a, b; }
@@ -68,13 +137,26 @@ namespace MacKiem
         class Vet { public SpriteRenderer sr; public float t, s; }
 
         readonly List<Quai> en = new(); readonly List<Kiem> shots = new(); readonly List<Linh> orbs = new();
+        readonly List<DanQuai> danQuai = new(); readonly List<VungDoc> vungDoc = new(); readonly List<Ruong> ruongs = new();
         readonly List<Set> bolts = new(); readonly List<Song> shock = new(); readonly List<So> nums = new(); readonly List<Vet> decals = new();
-        ObjectPool<Quai> poolQ; ObjectPool<Kiem> poolK; ObjectPool<Linh> poolL; ObjectPool<Set> poolS; ObjectPool<Song> poolSo; ObjectPool<So> poolN; ObjectPool<Vet> poolV;
+        ObjectPool<Quai> poolQ; ObjectPool<Kiem> poolK; ObjectPool<Linh> poolL; ObjectPool<DanQuai> poolDan; ObjectPool<VungDoc> poolDoc; ObjectPool<Ruong> poolRuong;
+        ObjectPool<Set> poolS; ObjectPool<Song> poolSo; ObjectPool<So> poolN; ObjectPool<Vet> poolV;
 
-        Vector2 p; bool moving; float acc, cdKiem, cdLoi = 1, dmgAcc;
+        Vector2 p; bool moving; float acc, cdKiem, cdLoi = 1, dmgAcc, henMaTuong;
         NhanVat rig; UnityEngine.Rendering.SortingGroup rigOrder; Transform player, shadow; SpriteRenderer grain; LineRenderer tranRing; readonly List<SpriteRenderer> tranSwords = new();
         readonly List<SpriteRenderer> tufts = new(); ParticleSystem ps;
         Material lineMat; TMP_FontAsset numFont; CinemachineImpulseSource impulse; GiaoDien ui; AmThanh am;
+
+        static Sprite TaiAnhYeuMa(string id, Vector2? pivot = null)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            if (anhYeuMa.TryGetValue(id, out var s)) return s;
+            var tex = Resources.Load<Texture2D>("YeuMa/" + id);
+            if (tex == null) return anhYeuMa[id] = null;
+            s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivot ?? new Vector2(.5f, .15f), tex.height, 0, SpriteMeshType.FullRect);
+            s.name = id;
+            return anhYeuMa[id] = s;
+        }
 
         // ======================================================================
         void Awake()
@@ -137,7 +219,7 @@ namespace MacKiem
 
         void ResetRun()
         {
-            T = 0; Kills = 0; Lv = 1; Xp = 0; Need = 6; Max = Hp = khiHuyetToiDa; p = Vector2.zero; acc = 0; cdKiem = 0; cdLoi = 1;
+            T = 0; Kills = 0; Lv = 1; Xp = 0; Need = 6; Max = Hp = khiHuyetToiDa; p = Vector2.zero; acc = 0; cdKiem = 0; cdLoi = 1; henMaTuong = maTuongBatDau;
             Array.Clear(sk, 0, sk.Length); sk[KIEM] = 1;
         }
 
@@ -196,14 +278,17 @@ namespace MacKiem
             moving = m.sqrMagnitude > 0; if (moving) { m.Normalize(); if (Mathf.Abs(m.x) > .2f) rig.face = m.x > 0 ? 1 : -1; }
             p += m * (tocDo * (1 + .12f * sk[THAN]) * dt);
 
-            // yêu ma kéo tới
+            // yêu ma kéo tới & Ma tướng định kỳ
             float want = Mathf.Min(380, (30 + T * 3.4f) * doKho); acc += dt * (6 + T * .35f) * doKho;
             while (acc > 1 && en.Count < want) { acc--; Spawn(); }
             if (acc > 3) acc = 3;
+            if (T >= henMaTuong) { henMaTuong += maTuongChuKy; SpawnMaTuong(); }
+
             foreach (var e in en)
             {
-                Vector2 d = p - e.p; float l = d.magnitude; if (l < .001f) l = .001f;
-                e.p += d / l * (e.spd * dt); e.hit -= dt; e.tc -= dt;
+                CapNhatQuai(e, dt);
+                e.hit -= dt; e.tc -= dt;
+                float l = (p - e.p).magnitude;
                 if (l < e.r + .4f) { float hurt = e.dps * dt; Hp -= hurt; dmgAcc += hurt; }
                 if (l > 28) { float a = Random.value * Mathf.PI * 2; e.p = p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * 19; }
             }
@@ -217,6 +302,24 @@ namespace MacKiem
                     if (d < mm) { float f = (mm - d) / d * .5f; a.p.x -= dx * f; a.p.y -= dy * f; b.p.x += dx * f; b.p.y += dy * f; }
                 }
             }
+
+            // Quỷ hỏa của U hồn
+            for (int i = danQuai.Count - 1; i >= 0; i--)
+            {
+                var dq = danQuai[i]; dq.p += dq.v * dt; dq.t += dt;
+                bool trung = (dq.p - (p + new Vector2(0, .5f))).magnitude < .55f;
+                if (trung) { Hp -= dq.dmg; dmgAcc += dq.dmg; Burst(dq.p, 6, Palette.TimSang, 2.5f); }
+                if (trung || dq.t >= uhonTuoiThoDan) { danQuai.RemoveAt(i); poolDan.Release(dq); }
+            }
+
+            // Vũng độc của Độc oa
+            for (int i = vungDoc.Count - 1; i >= 0; i--)
+            {
+                var vd = vungDoc[i]; vd.t += dt;
+                if ((p - vd.p).magnitude < vd.r) { float hurt = vd.dps * dt; Hp -= hurt; dmgAcc += hurt; }
+                if (vd.t >= vd.dur) { vungDoc.RemoveAt(i); poolDoc.Release(vd); }
+            }
+
             if (dmgAcc > 12) { dmgAcc = 0; if (rig.Act == null) rig.Play("hurt", .45f); am.Phat(am.bi, .8f, .25f); ui.Flash(Palette.Son, .18f); Rung(.4f); }
 
             // Phi kiếm
@@ -248,7 +351,16 @@ namespace MacKiem
                 foreach (var e in en)
                 {
                     if (e.hp <= 0 || s.hit.Contains(e)) continue;
-                    if (Mathf.Abs(e.p.x - s.p.x) < e.r + .3f && Mathf.Abs(e.p.y - s.p.y) < e.r + .3f) { s.hit.Add(e); Hurt(e, s.dmg); if (--s.pierce < 0) { s.life = 0; break; } }
+                    if (Mathf.Abs(e.p.x - s.p.x) < e.r + .3f && Mathf.Abs(e.p.y - s.p.y) < e.r + .3f)
+                    {
+                        s.hit.Add(e);
+                        float dmg = s.dmg;
+                        // Cương thi dùng khiên đồng chặn sát thương phi kiếm từ phía trước mặt nó
+                        if (e.loai != null && e.loai.hanhVi == HanhViQuai.KhienTruoc && (s.p.x - e.p.x) * e.face > 0)
+                            dmg *= Mathf.Clamp01(1f - cuongThiGiamKhien);
+                        Hurt(e, dmg);
+                        if (--s.pierce < 0) { s.life = 0; break; }
+                    }
                 }
                 if (s.life <= 0) { shots.RemoveAt(i); poolK.Release(s); }
             }
@@ -290,31 +402,177 @@ namespace MacKiem
             }
             while (orbs.Count > 500) { poolL.Release(orbs[0]); orbs.RemoveAt(0); }
 
+            // Nhặt bảo rương Ma tướng (mở chọn công pháp miễn phí, không tăng tầng)
+            for (int i = ruongs.Count - 1; i >= 0; i--)
+            {
+                var r = ruongs[i]; r.t += dt;
+                if ((p - r.p).magnitude < banKinhNhatRuong)
+                {
+                    ruongs.RemoveAt(i); poolRuong.Release(r);
+                    am.Phat(am.dotPha, .85f, 0, 0); ui.Flash(Palette.Vang, .4f); Burst(p + Vector2.up * .6f, 18, Palette.Vang, 4);
+                    MoChonCongPhap("Bảo rương Ma tướng");
+                    break;
+                }
+            }
+
             for (int i = en.Count - 1; i >= 0; i--) if (en[i].hp <= 0) { poolQ.Release(en[i]); en.RemoveAt(i); }
             Hp = Mathf.Min(Max, Hp + (.8f + .6f * sk[HUT]) * dt);
-            if (Xp >= Need) LevelUp();
+            if (State == TrangThai.Choi && Xp >= Need) LevelUp();
             if (Hp <= 0) { Hp = 0; EndRun(false); }
-            else if (T >= thoiGianDoKiep) EndRun(true);
+            else if (State == TrangThai.Choi && T >= thoiGianDoKiep) EndRun(true);
+        }
+
+        void CapNhatQuai(Quai e, float dt)
+        {
+            Vector2 d = p - e.p; float l = d.magnitude; if (l < .001f) l = .001f;
+            Vector2 dir = d / l;
+            var hv = e.loai != null ? e.loai.hanhVi : HanhViQuai.DuoiThang;
+
+            if (hv == HanhViQuai.LaoNhanh)
+            {
+                // Hồ ly: 0=đuổi, 1=rung báo trước, 2=lao gấp 3 tốc độ, 3=nghỉ
+                if (e.pha == 0)
+                {
+                    e.p += dir * (e.spd * dt);
+                    if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
+                    if (l < holyTamLao) { e.pha = 1; e.dem = holyThoiGianBao; e.huongLao = dir; }
+                }
+                else if (e.pha == 1)
+                {
+                    e.dem -= dt;
+                    if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
+                    e.huongLao = dir;
+                    if (e.dem <= 0) { e.pha = 2; e.dem = holyThoiGianLao; }
+                }
+                else if (e.pha == 2)
+                {
+                    e.p += e.huongLao * (e.spd * holyHeSoLao * dt);
+                    e.dem -= dt;
+                    if (e.dem <= 0) { e.pha = 3; e.dem = holyThoiGianNghi; }
+                }
+                else
+                {
+                    e.p += dir * (e.spd * .45f * dt);
+                    if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
+                    e.dem -= dt;
+                    if (e.dem <= 0) e.pha = 0;
+                }
+                return;
+            }
+
+            if (hv == HanhViQuai.BanXa)
+            {
+                // U hồn: giữ khoảng cách 6-7 đơn vị và bắn quỷ hỏa chậm
+                if (l > uhonTamMax) e.p += dir * (e.spd * dt);
+                else if (l < uhonTamMin) e.p -= dir * (e.spd * .85f * dt);
+                else e.p += new Vector2(-dir.y, dir.x) * (Mathf.Sin(T + e.ph) * e.spd * .4f * dt);
+                if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
+                e.dem -= dt;
+                if (e.dem <= 0 && l < 14f)
+                {
+                    e.dem = uhonChuKyBan;
+                    var dq = poolDan.Get();
+                    dq.p = e.p + new Vector2(0, .5f);
+                    dq.v = ((p + new Vector2(0, .5f)) - dq.p).normalized * uhonTocDoDan;
+                    dq.t = 0; dq.dmg = uhonSatThuongDan;
+                    danQuai.Add(dq);
+                }
+                return;
+            }
+
+            // DuoiThang, KhienTruoc, VungDoc, Ma tướng: đuổi thẳng người chơi
+            e.p += dir * (e.spd * dt);
+            if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
         }
 
         Vector2 AutoDir()
         {
             Vector2 a = Vector2.zero;
             foreach (var e in en) { Vector2 d = e.p - p; float l = d.magnitude; if (l < 6 && l > .001f) a -= d / l * ((e.big ? 3 : 1) / (l * l + .2f)); }
+            foreach (var dq in danQuai) { Vector2 d = dq.p - p; float l = d.magnitude; if (l < 4 && l > .001f) a -= d / l * (2.5f / (l * l + .2f)); }
+            foreach (var vd in vungDoc) { Vector2 d = vd.p - p; float l = d.magnitude; if (l < vd.r + 1.5f && l > .001f) a -= d / l * 2.5f; }
             Linh best = null; float bd = 9; foreach (var o in orbs) { float l = (o.p - p).magnitude; if (l < bd) { bd = l; best = o; } }
             if (best != null && bd > .001f) a += (best.p - p) / bd * .6f;
             return a + new Vector2(Mathf.Cos(T * .35f), Mathf.Sin(T * .27f)) * .12f;
         }
 
+        LoaiQuai ChonLoaiQuai()
+        {
+            if (bangQuai == null || bangQuai.Length == 0) return null;
+            // Mực yêu giữ trọng số 1,0; mỗi loại đặc biệt đã mở tăng dần từ 0,18 lên 0,375 sau 120s
+            // => tới phút 4 (240s), Mực yêu chiếm 1 / (1 + 4*0,375) = 40%.
+            float tong = 0;
+            for (int i = 0; i < bangQuai.Length; i++)
+            {
+                var lq = bangQuai[i]; if (T < lq.tuGiay) continue;
+                tong += i == 0 ? 1f : Mathf.Lerp(.18f, .375f, Mathf.Clamp01((T - lq.tuGiay) / 120f));
+            }
+            float r = Random.value * tong;
+            for (int i = 0; i < bangQuai.Length; i++)
+            {
+                var lq = bangQuai[i]; if (T < lq.tuGiay) continue;
+                float w = i == 0 ? 1f : Mathf.Lerp(.18f, .375f, Mathf.Clamp01((T - lq.tuGiay) / 120f));
+                if ((r -= w) <= 0) return lq;
+            }
+            return bangQuai[0];
+        }
+
+        void SetupQuaiVisual(Quai e, string id)
+        {
+            var spr = TaiAnhYeuMa(id);
+            e.dungAnh = spr != null;
+            if (e.dungAnh)
+            {
+                e.body.sprite = spr;
+                e.eyeL.enabled = e.eyeR.enabled = e.horn.enabled = false;
+            }
+            else
+            {
+                e.body.sprite = VeMuc.Blob(Random.Range(0, 4));
+                e.eyeL.enabled = e.eyeR.enabled = true;
+                e.horn.enabled = e.big;
+                float es = .12f * (e.big ? 1.6f : 1) / (e.r * 2.7f);
+                e.eyeL.transform.localScale = e.eyeR.transform.localScale = new Vector3(es, es, 1);
+            }
+            e.haoQuang.enabled = e.big;
+            e.thanhNen.enabled = e.thanhMau.enabled = e.big;
+        }
+
         void Spawn()
         {
-            float a = Random.value * Mathf.PI * 2, d = Random.Range(17f, 20f); bool big = T > 35 && Random.value < Mathf.Min(.12f, T / 900);
+            var lq = ChonLoaiQuai();
+            float a = Random.value * Mathf.PI * 2, d = Random.Range(17f, 20f);
             var e = poolQ.Get();
-            e.p = p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d; e.big = big; e.r = big ? .85f : .42f;
-            e.hp = big ? 60 + T * 1.1f : 8 + T * .22f; e.spd = (big ? 1.6f : Random.Range(2f, 2.9f)) * (1 + T / 400); e.dps = big ? 22 : 9; e.hit = 0; e.tc = 0; e.ph = Random.value * 6.28f;
-            e.body.sprite = VeMuc.Blob(Random.Range(0, 4)); e.horn.enabled = big;
-            float es = .12f * (big ? 1.6f : 1) / (e.r * 2.7f); e.eyeL.transform.localScale = e.eyeR.transform.localScale = new Vector3(es, es, 1);
+            e.p = p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
+            e.loai = lq; e.big = false;
+            e.r = lq != null ? lq.banKinh : .42f;
+            e.hp = e.maxHp = lq != null ? lq.hpGoc + T * lq.hpTheoGiay : 8 + T * .22f;
+            float baseSpd = lq != null ? lq.tocDo : 2.45f;
+            e.spd = baseSpd * Random.Range(.9f, 1.1f) * (1 + T / 400);
+            e.dps = lq != null ? lq.satThuong : 9;
+            e.hit = 0; e.tc = 0; e.ph = Random.value * 6.28f; e.face = 1; e.pha = 0;
+            e.dem = lq != null && lq.hanhVi == HanhViQuai.BanXa ? Random.Range(.8f, uhonChuKyBan) : 0;
+            SetupQuaiVisual(e, lq != null ? lq.id : "mucyeu");
             en.Add(e);
+        }
+
+        void SpawnMaTuong()
+        {
+            var muc = bangQuai != null && bangQuai.Length > 0 ? bangQuai[0] : null;
+            float hpMuc = muc != null ? muc.hpGoc + T * muc.hpTheoGiay : 8 + T * .22f;
+            float rMuc = muc != null ? muc.banKinh : .42f;
+            float a = Random.value * Mathf.PI * 2, d = 17f;
+            var e = poolQ.Get();
+            e.p = p + new Vector2(Mathf.Cos(a), Mathf.Sin(a)) * d;
+            e.loai = null; e.big = true;
+            e.r = rMuc * maTuongHeSoCo;
+            e.hp = e.maxHp = hpMuc * maTuongHeSoMau;
+            e.spd = maTuongTocDo * (1 + T / 500);
+            e.dps = maTuongSatThuong;
+            e.hit = 0; e.tc = 0; e.ph = Random.value * 6.28f; e.face = 1; e.pha = 0; e.dem = 0;
+            SetupQuaiVisual(e, "matuong");
+            en.Add(e);
+            ui.Toast("Ma tướng xuất hiện!"); Rung(.7f);
         }
 
         void Hurt(Quai e, float d)
@@ -327,13 +585,25 @@ namespace MacKiem
             if (e.hp <= 0)
             {
                 Kills++;
-                var o = poolL.Get(); o.p = e.p; o.v = e.big ? 6 : 1; o.t = 0; o.sr.transform.localScale = Vector3.one * (e.big ? .7f : .45f); orbs.Add(o);
+                var o = poolL.Get(); o.p = e.p; o.v = e.big ? 8 : 1; o.t = 0; o.sr.transform.localScale = Vector3.one * (e.big ? .75f : .45f); orbs.Add(o);
                 var v = poolV.Get(); v.t = 0; v.s = e.big ? 3.2f : 1.6f; v.sr.sprite = VeMuc.Splat(Random.Range(0, 5));
                 v.sr.transform.SetPositionAndRotation(e.p, Quaternion.Euler(0, 0, Random.value * 360)); v.sr.transform.localScale = Vector3.one * v.s; decals.Add(v);
                 while (decals.Count > 180) { poolV.Release(decals[0]); decals.RemoveAt(0); }
-                Burst(e.p, e.big ? 14 : 6, Palette.Muc, e.big ? 4 : 2.5f);
+                Burst(e.p, e.big ? 16 : 6, Palette.Muc, e.big ? 4.2f : 2.5f);
                 am.Phat(am.tan, e.big ? .9f : .45f, .05f);
-                if (e.big) Rung(.5f);
+                if (e.big)
+                {
+                    Rung(.6f);
+                    // Ma tướng chết rơi bảo rương
+                    var rg = poolRuong.Get(); rg.p = e.p; rg.t = 0; ruongs.Add(rg);
+                }
+                if (e.loai != null && e.loai.hanhVi == HanhViQuai.VungDoc)
+                {
+                    // Độc oa chết để lại vũng độc màu tím
+                    var vd = poolDoc.Get(); vd.p = e.p; vd.r = docOaBanKinh; vd.t = 0; vd.dur = docOaThoiGian; vd.dps = docOaDps;
+                    vungDoc.Add(vd);
+                    Burst(e.p, 10, Palette.Tim, 2.6f);
+                }
             }
         }
 
@@ -361,6 +631,15 @@ namespace MacKiem
             }
         }
 
+        void MoChonCongPhap(string tieuDe = null)
+        {
+            var opts = new List<int>(); for (int i = 0; i < 5; i++) if (sk[i] < 5) opts.Add(i);
+            for (int i = opts.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); (opts[i], opts[j]) = (opts[j], opts[i]); }
+            if (opts.Count > 3) opts.RemoveRange(3, opts.Count - 3);
+            if (opts.Count == 0) return;
+            SetState(TrangThai.ChonCongPhap); ui.ShowPick(opts, tieuDe);
+        }
+
         void LevelUp()
         {
             Lv++; Xp -= Need; Need = Mathf.Round(Need * 1.28f + 3);
@@ -374,11 +653,7 @@ namespace MacKiem
                 for (int i = 0; i < 3; i++) Burst(p + Vector2.up, 14, i == 0 ? Palette.Vang : i == 1 ? Palette.Ngoc : Palette.Son, 5);
             }
             else { ui.Flash(Palette.Ngoc, .35f); am.Phat(am.linhKhi, .8f, 0, 0); Burst(p + Vector2.up, 18, Palette.Ngoc, 4); }
-            var opts = new List<int>(); for (int i = 0; i < 5; i++) if (sk[i] < 5) opts.Add(i);
-            for (int i = opts.Count - 1; i > 0; i--) { int j = Random.Range(0, i + 1); (opts[i], opts[j]) = (opts[j], opts[i]); }
-            if (opts.Count > 3) opts.RemoveRange(3, opts.Count - 3);
-            if (opts.Count == 0) return;
-            SetState(TrangThai.ChonCongPhap); ui.ShowPick(opts);
+            MoChonCongPhap();
         }
 
         /// <summary>Lĩnh ngộ công pháp đã chọn rồi đánh tiếp.</summary>
@@ -407,15 +682,73 @@ namespace MacKiem
             }
             foreach (var e in en)
             {
-                float w = 1 + .07f * Mathf.Sin(t * 6 + e.ph), s = e.r * 2.7f;
-                var tf = e.go.transform; tf.position = e.p; tf.localScale = new Vector3(s * w, s / w, 1);
+                float nhun = 1 + .06f * Mathf.Sin(t * 7 + e.ph);
+                float s = e.r * (e.dungAnh ? 2.8f : 2.7f);
+                Vector2 rung = Vector2.zero;
+                if (e.loai != null && e.loai.hanhVi == HanhViQuai.LaoNhanh && e.pha == 1)
+                    rung = new Vector2(Mathf.Sin(t * 75 + e.ph) * .09f, Mathf.Cos(t * 60 + e.ph) * .05f);
+                var tf = e.go.transform;
+                tf.position = e.p + rung;
+                tf.localScale = new Vector3(s / Mathf.Sqrt(nhun), s * nhun, 1);
+
                 int o = Order(e.p.y - e.r * .5f);
-                e.body.sortingOrder = o; e.horn.sortingOrder = o + 1; e.eyeL.sortingOrder = e.eyeR.sortingOrder = o + 2;
-                e.body.color = e.hit > 0 ? new Color(1, 1, 1, .45f) : Color.white;
-                Vector2 d = (p + new Vector2(0, .8f)) - e.p; d = d.sqrMagnitude > .0001f ? d.normalized : Vector2.down;
-                Vector2 pp = new Vector2(-d.y, d.x) * .28f, eye = d * .35f + new Vector2(0, .2f);
-                e.eyeL.transform.localPosition = (eye + pp) / 2.7f; e.eyeR.transform.localPosition = (eye - pp) / 2.7f;
+                e.body.sortingOrder = o;
+                e.body.flipX = e.dungAnh && e.face < 0;
+                Color mau = e.hit > 0 ? new Color(1, .65f, .65f, .6f) : Color.white;
+                if (e.loai != null && e.loai.hanhVi == HanhViQuai.LaoNhanh && e.pha == 1)
+                    mau = Color.Lerp(Color.white, Palette.Son, .35f + .25f * Mathf.Sin(t * 35));
+                e.body.color = mau;
+
+                if (!e.dungAnh)
+                {
+                    e.horn.sortingOrder = o + 1; e.eyeL.sortingOrder = e.eyeR.sortingOrder = o + 2;
+                    Vector2 d = (p + new Vector2(0, .8f)) - e.p; d = d.sqrMagnitude > .0001f ? d.normalized : Vector2.down;
+                    Vector2 pp = new Vector2(-d.y, d.x) * .28f, eye = d * .35f + new Vector2(0, .2f);
+                    e.eyeL.transform.localPosition = (eye + pp) / 2.7f; e.eyeR.transform.localPosition = (eye - pp) / 2.7f;
+                }
+                if (e.big)
+                {
+                    float pulse = 1f + .08f * Mathf.Sin(t * 6 + e.ph);
+                    e.haoQuang.sortingOrder = o - 2;
+                    e.haoQuang.transform.localPosition = new Vector3(0, .02f, 0);
+                    e.haoQuang.transform.localScale = new Vector3(1.1f * pulse, .38f * pulse, 1);
+                    e.haoQuang.color = Palette.A(Palette.Son, .75f);
+
+                    float tyLe = e.maxHp > 0 ? Mathf.Clamp01(e.hp / e.maxHp) : 0;
+                    float barY = e.dungAnh ? 1.02f : .68f;
+                    e.thanhNen.sortingOrder = o + 4;
+                    e.thanhNen.transform.localPosition = new Vector3(0, barY, 0);
+                    e.thanhNen.transform.localScale = new Vector3(.72f, .07f, 1);
+                    e.thanhMau.sortingOrder = o + 5;
+                    e.thanhMau.transform.localPosition = new Vector3(-.36f * (1 - tyLe), barY, 0);
+                    e.thanhMau.transform.localScale = new Vector3(.70f * tyLe, .048f, 1);
+                }
             }
+            foreach (var dq in danQuai)
+            {
+                float pScale = .55f + .08f * Mathf.Sin(t * 14 + dq.t * 5);
+                dq.sr.transform.position = dq.p; dq.sr.transform.localScale = Vector3.one * pScale;
+                dq.sr.sortingOrder = Order(dq.p.y) + 3;
+                dq.loi.sortingOrder = dq.sr.sortingOrder + 1;
+            }
+            foreach (var vd in vungDoc)
+            {
+                float al = Mathf.Clamp01((vd.dur - vd.t) / .7f);
+                vd.sr.transform.position = vd.p;
+                vd.sr.transform.localScale = new Vector3(vd.r * 2f, vd.r * 1.45f, 1);
+                vd.sr.color = Palette.A(Palette.Tim, .45f * al);
+                vd.vien.color = Palette.A(Palette.TimSang, (.55f + .2f * Mathf.Sin(t * 8)) * al);
+            }
+            foreach (var rg in ruongs)
+            {
+                float bob = .07f * Mathf.Sin(t * 4.5f + rg.t);
+                rg.sr.transform.position = rg.p + new Vector2(0, bob);
+                rg.sr.sortingOrder = Order(rg.p.y);
+                rg.glow.sortingOrder = rg.sr.sortingOrder - 1;
+                rg.glow.transform.localScale = Vector3.one * (1.35f + .18f * Mathf.Sin(t * 5f));
+                rg.glow.color = Palette.A(Palette.Vang, .55f + .2f * Mathf.Sin(t * 5f));
+            }
+
             foreach (var s in shots) { s.go.transform.SetPositionAndRotation(s.p, Quaternion.Euler(0, 0, Mathf.Atan2(s.v.y, s.v.x) * Mathf.Rad2Deg + 90)); }
             foreach (var o in orbs) { o.sr.transform.position = o.p + new Vector2(0, Mathf.Sin(t * 4 + o.p.x) * .05f); o.sr.color = Palette.Hdr(Palette.A(Color.white, Mathf.Clamp01((18 - o.t) / 4)), 1.1f); }
 
@@ -506,8 +839,39 @@ namespace MacKiem
                 q.body = q.go.AddComponent<SpriteRenderer>();
                 q.horn = Sr(q.go.transform, "Sung", VeMuc.Horns()); q.horn.transform.localPosition = new Vector3(0, .2f, 0); q.horn.transform.localScale = new Vector3(.42f, .3f, 1);
                 q.eyeL = Sr(q.go.transform, "Mat", VeMuc.Dot()); q.eyeR = Sr(q.go.transform, "Mat", VeMuc.Dot()); q.eyeL.color = q.eyeR.color = Palette.Son;
+                q.haoQuang = Sr(q.go.transform, "HaoQuang", VeMuc.Ring()); q.haoQuang.enabled = false;
+                q.thanhNen = Sr(q.go.transform, "ThanhNen", VeMuc.White()); q.thanhNen.color = Palette.A(Palette.Muc, .75f); q.thanhNen.enabled = false;
+                q.thanhMau = Sr(q.go.transform, "ThanhMau", VeMuc.White()); q.thanhMau.color = Palette.Son; q.thanhMau.enabled = false;
                 return q;
             }, q => q.go.SetActive(true), q => q.go.SetActive(false));
+
+            poolDan = Pool(() =>
+            {
+                var g = Go("QuyHoa");
+                var sr = g.AddComponent<SpriteRenderer>(); sr.sprite = VeMuc.Soft(); sr.color = Palette.Hdr(Palette.Tim, 1.3f);
+                var loi = Sr(g.transform, "Loi", VeMuc.Dot()); loi.color = Palette.Hdr(Palette.TimSang, 1.8f); loi.transform.localScale = Vector3.one * .48f;
+                return new DanQuai { sr = sr, loi = loi };
+            }, d => d.sr.gameObject.SetActive(true), d => d.sr.gameObject.SetActive(false));
+
+            poolDoc = Pool(() =>
+            {
+                var g = Go("VungDoc");
+                var sr = g.AddComponent<SpriteRenderer>(); sr.sprite = VeMuc.Soft(); sr.sortingOrder = -32100;
+                var vien = Sr(g.transform, "Vien", VeMuc.Ring()); vien.sortingOrder = -32099;
+                return new VungDoc { sr = sr, vien = vien };
+            }, v => v.sr.gameObject.SetActive(true), v => v.sr.gameObject.SetActive(false));
+
+            poolRuong = Pool(() =>
+            {
+                var g = Go("BaoRuong");
+                var sr = g.AddComponent<SpriteRenderer>();
+                var spr = TaiAnhYeuMa("ruong", new Vector2(.5f, .2f));
+                sr.sprite = spr != null ? spr : VeMuc.Panel();
+                sr.color = spr != null ? Color.white : Palette.Vang;
+                g.transform.localScale = Vector3.one * .95f;
+                var glow = Sr(g.transform, "HaoQuang", VeMuc.Soft()); glow.color = Palette.A(Palette.Vang, .6f);
+                return new Ruong { sr = sr, glow = glow };
+            }, r => r.sr.gameObject.SetActive(true), r => r.sr.gameObject.SetActive(false));
 
             poolK = Pool(() =>
             {
