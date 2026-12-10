@@ -18,8 +18,8 @@ namespace MacKiem
         TranDau G; TMP_FontAsset fSerif, fSans;
         RectTransform root; CanvasGroup hud, title, pick, pause, end;
         TMP_Text realm, hpTxt, xpTxt, timer, goal, kills, skills, hint, toast, prompt, record, pickHead, endHead, endStats, endRecord;
-        Image hpFill, xpFill, flash, fade; RectTransform pickRow; readonly List<int> pickIds = new();
-        float hpShow = 1, xpShow;
+        Image hpFill, xpFill, flash, fade, loiKiepToi; RectTransform pickRow; readonly List<int> pickIds = new();
+        float hpShow = 1, xpShow, toiShow;
         Coroutine toastCo, flashCo;
 
         // ---------- phông chữ hệ thống có dấu tiếng Việt ----------
@@ -55,6 +55,7 @@ namespace MacKiem
             cv.gameObject.AddComponent<GraphicRaycaster>();
             root = (RectTransform)cv.transform;
 
+            loiKiepToi = Img(root, "ToiLoiKiep", Color.clear); Stretch(loiKiepToi.rectTransform); loiKiepToi.raycastTarget = false;
             BuildHud(); BuildTitle(); BuildPick(); BuildPause(); BuildEnd();
             flash = Img(root, "ChopSang", Color.clear); Stretch(flash.rectTransform); flash.raycastTarget = false;
             fade = Img(root, "ChuyenCanh", Palette.Muc); Stretch(fade.rectTransform); fade.raycastTarget = false;
@@ -89,13 +90,25 @@ namespace MacKiem
             float dt = Time.unscaledDeltaTime, k = 1 - Mathf.Exp(-dt * 10);
             hpShow = Mathf.Lerp(hpShow, G.Max > 0 ? G.Hp / G.Max : 0, k);
             xpShow = Mathf.Lerp(xpShow, G.Need > 0 ? Mathf.Clamp01(G.Xp / G.Need) : 0, k);
+            float toiMuc = G.DangLoiKiep && G.State != TrangThai.Cho ? Mathf.Lerp(.18f, .44f, G.DaoLoiHienTai / (float)Mathf.Max(1, G.soDaoLoi)) : 0f;
+            toiShow = Mathf.Lerp(toiShow, toiMuc, 1 - Mathf.Exp(-dt * 2.5f));
+            if (loiKiepToi) loiKiepToi.color = Palette.A(Palette.Muc, toiShow);
             if (hud.gameObject.activeSelf)
             {
                 hpFill.fillAmount = hpShow; xpFill.fillAmount = xpShow;
                 realm.text = G.RealmName;
                 hpTxt.text = "Khí huyết " + Mathf.CeilToInt(G.Hp) + "/" + Mathf.RoundToInt(G.Max);
                 xpTxt.text = "Linh khí " + Mathf.FloorToInt(G.Xp) + "/" + Mathf.RoundToInt(G.Need);
-                timer.text = Clock(Mathf.Max(0, G.thoiGianDoKiep - G.T));
+                if (G.DangLoiKiep)
+                {
+                    goal.text = "Cửu Cửu Lôi Kiếp"; goal.color = Palette.Vang;
+                    timer.text = "Lôi kiếp " + Mathf.Max(1, G.DaoLoiHienTai) + "/" + G.soDaoLoi; timer.color = Palette.Vang;
+                }
+                else
+                {
+                    goal.text = "Độ kiếp sau"; goal.color = Palette.MucNhat;
+                    timer.text = Clock(Mathf.Max(0, G.MocLoiKiep - G.T)); timer.color = Palette.Muc;
+                }
                 kills.text = "Diệt <b>" + G.Kills + "</b> yêu ma";
                 var sb = new System.Text.StringBuilder();
                 for (int i = 0; i < 5; i++) if (G.sk[i] > 0) sb.Append(TranDau.SK[i].n).Append(" <color=#3F8F7A>").Append(G.sk[i]).Append("</color>\n");
@@ -166,7 +179,8 @@ namespace MacKiem
         {
             endHead.text = won ? "Độ kiếp thành công" : "Tẩu hỏa nhập ma";
             endHead.color = won ? Palette.VangDam : Palette.Son;
-            endStats.text = "Đạt " + G.RealmName + ", diệt " + G.Kills + " yêu ma trong " + Clock(G.T) + ".";
+            string loi = G.DangLoiKiep || G.DaoLoiDaQua > 0 || won ? " Đã qua " + G.DaoLoiDaQua + "/" + G.soDaoLoi + " đạo lôi." : "";
+            endStats.text = "Đạt " + G.RealmName + ", diệt " + G.Kills + " yêu ma trong " + Clock(G.T) + "." + loi;
             bool rec = Mathf.Approximately(G.kyLuc.t, G.T) && G.kyLuc.lv == G.Lv;
             endRecord.text = rec ? "<color=#B8342A>Kỷ lục mới!</color>" : "";
             var tf = endHead.rectTransform; StartCoroutine(Tween(.45f, k => tf.localScale = Vector3.one * OutBack(k)));
