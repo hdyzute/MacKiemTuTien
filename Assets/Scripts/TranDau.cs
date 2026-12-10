@@ -232,7 +232,7 @@ namespace MacKiem
                     var s = poolK.Get(); s.p = p + new Vector2(0, .9f); s.v = (e.p - s.p).normalized * 17; s.life = .9f; s.dmg = 6 + 3 * sk[KIEM]; s.pierce = sk[KIEM]; s.hit.Clear();
                     s.go.transform.position = s.p; s.tr.Clear(); shots.Add(s); fired++;
                 }
-                if (fired > 0) { if (rig.Act == null) rig.Play("slash", .42f); am.Phat(am.chem, .5f, .08f); if (en[0].p.x != p.x) rig.face = en[0].p.x > p.x ? 1 : -1; }
+                if (fired > 0) { if (rig.Act == null) rig.Play("slash", .42f); am.Phat(am.chem, .5f, .08f); if (!moving && en[0].p.x != p.x) rig.face = en[0].p.x > p.x ? 1 : -1; }
             }
             for (int i = shots.Count - 1; i >= 0; i--)
             {

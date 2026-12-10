@@ -42,6 +42,8 @@ namespace MacKiem
 
         public void Play(string a, float d)
         {
+            // Cú chém trong video là tư thế đứng: đang chạy thì bỏ qua để chân không bị khựng (phi kiếm vẫn bay).
+            if (a == "slash" && HasFrames && moving) return;
             Act = a; Au = 0; dur = d;
             if (a == "slash" && fChem != null && fChem.Length > 0) dur = fChem.Length / meta.chem.fps;
         }
@@ -116,6 +118,7 @@ namespace MacKiem
             float dt = Time.deltaTime; if (dt <= 0 || body == null) return;
             t += dt; ph += dt * tanSoChay; run += ((moving ? 1 : 0) - run) * Mathf.Min(1, dt * 9);
             if (moving) runT += dt; else runT = 0;
+            if (moving && Act == "slash" && HasFrames) Act = null;   // bấm di chuyển giữa lúc chém: chạy ngay
             if (Act != null) { Au += dt / dur; if (Au >= 1) Act = null; }
             Apply();
         }
