@@ -1,0 +1,124 @@
+{
+ "clips": [
+  {
+   "ten": "cuongthi_nhay",
+   "n": 12,
+   "fps": 12.0,
+   "px": 0.5252,
+   "py": 0.0525,
+   "cao": 256.0,
+   "ra": -1,
+   "nguon": "video_cuongthi_nhay.mp4",
+   "khung": [
+    135,
+    157,
+    2
+   ]
+  },
+  {
+   "ten": "docoa_nhay",
+   "n": 11,
+   "fps": 6.0,
+   "px": 0.5272,
+   "py": 0.0132,
+   "cao": 256.0,
+   "ra": -1,
+   "nguon": "video_docoa_nhay.mp4",
+   "khung": [
+    50,
+    90,
+    4
+   ]
+  },
+  {
+   "ten": "holy_chay",
+   "n": 10,
+   "fps": 12.0,
+   "px": 0.5555,
+   "py": 0.025,
+   "cao": 256.0,
+   "ra": -1,
+   "nguon": "video_holy_chay.mp4",
+   "khung": [
+    198,
+    217,
+    2
+   ]
+  },
+  {
+   "ten": "holy_vo",
+   "n": 15,
+   "fps": 12.0,
+   "px": 0.5429,
+   "py": 0.0159,
+   "cao": 256.0,
+   "ra": 5,
+   "nguon": "video_holy_vo.mp4",
+   "khung": [
+    16,
+    44,
+    2
+   ]
+  },
+  {
+   "ten": "matuong_di",
+   "n": 14,
+   "fps": 6.0,
+   "px": 0.4639,
+   "py": 0.0484,
+   "cao": 320.0,
+   "ra": -1,
+   "nguon": "video_matuong_di.mp4",
+   "khung": [
+    132,
+    184,
+    4
+   ]
+  },
+  {
+   "ten": "mucyeu_bay",
+   "n": 10,
+   "fps": 8.0,
+   "px": 0.5464,
+   "py": 0.0185,
+   "cao": 256.0,
+   "ra": -1,
+   "nguon": "video_mucyeu_bay.mp4",
+   "khung": [
+    148,
+    177,
+    3
+   ]
+  },
+  {
+   "ten": "uhon_ban",
+   "n": 14,
+   "fps": 12.0,
+   "px": 0.2769,
+   "py": 0.1127,
+   "cao": 256.0,
+   "ra": 8,
+   "nguon": "video_uhon_ban.mp4",
+   "khung": [
+    74,
+    100,
+    2
+   ]
+  },
+  {
+   "ten": "uhon_bay",
+   "n": 14,
+   "fps": 8.0,
+   "px": 0.5045,
+   "py": 0.0329,
+   "cao": 256.0,
+   "ra": -1,
+   "nguon": "video_uhon_bay.mp4",
+   "khung": [
+    187,
+    226,
+    3
+   ]
+  }
+ ]
+}
