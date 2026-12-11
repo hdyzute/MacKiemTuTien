@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0d12">
+<title>Vạn Giờ Tu Tiên</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif:wght@500;700&family=Be+Vietnam+Pro:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0a0d12; --ink:#ebe6d8; --muted:#8f8c82; --line:rgba(235,230,216,.09);
+  --panel:rgba(255,255,255,.035); --gold:#d8b25a; --danger:#e0705f; --realm:#9fd4c4;
+  --serif:'Noto Serif',Georgia,serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{
+  font-family:'Be Vietnam Pro',system-ui,sans-serif; min-height:100vh; overflow-x:hidden;
+  background:radial-gradient(ellipse 80% 50% at 50% 28%, color-mix(in srgb,var(--realm) 12%, transparent), transparent 70%), var(--bg);
+}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+.hidden{display:none!important}
+
+#qi{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:0}
+.mountains{position:fixed;left:0;right:0;bottom:0;width:100%;height:32vh;pointer-events:none;z-index:0}
+.app{position:relative;z-index:1;max-width:460px;margin:0 auto;padding:22px 16px 48px}
+
+/* Đầu trang */
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.name{background:none;border:none;font-family:var(--serif);font-size:22px;font-weight:700;text-align:left;padding:0}
+.name:hover{color:var(--realm)}
+.realm{font-family:var(--serif);color:var(--realm);font-size:15px;margin-top:2px;letter-spacing:.3px}
+.chip-total{font-size:13px;color:var(--muted);padding:7px 12px;border:1px solid var(--line);border-radius:99px;background:var(--panel);white-space:nowrap}
+.chip-total b{color:var(--ink);font-weight:600}
+
+/* Thanh tu vi */
+.tuvi{margin-top:18px}
+.tuvi-head{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-bottom:7px}
+.tuvi-head b{color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.bar{height:8px;background:rgba(255,255,255,.06);border-radius:99px;overflow:hidden}
+.bar i{display:block;height:100%;width:0;border-radius:99px;
+  background:linear-gradient(90deg,color-mix(in srgb,var(--realm) 40%,transparent),var(--realm));
+  box-shadow:0 0 12px var(--realm);transition:width .5s ease}
+.hint{font-size:12.5px;color:var(--muted);margin-top:7px;line-height:1.5}
+
+/* Đài tu luyện */
+.altar{text-align:center;margin:14px 0 6px}
+.ring{width:min(76vw,290px);display:block;margin:0 auto}
+.ring .track{fill:none;stroke:rgba(255,255,255,.06);stroke-width:3}
+.ring .prog{stroke-dasharray:868;stroke-dashoffset:868;fill:none;stroke:var(--realm);stroke-width:4;stroke-linecap:round;transition:stroke-dashoffset .5s linear;filter:drop-shadow(0 0 6px var(--realm))}
+.ring .body{fill:#141922;stroke:var(--realm);stroke-width:1.6;stroke-linejoin:round}
+.ring .detail{fill:none;stroke:var(--realm);stroke-width:1.2;opacity:.7}
+.ring .aura{transform-box:fill-box;transform-origin:center;transition:opacity .8s}
+.focusing .ring .aura{animation:breathe 4s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.12)}}
+.time{font-family:var(--serif);font-size:48px;font-weight:500;font-variant-numeric:tabular-nums;letter-spacing:2px;margin-top:-4px}
+.state{color:var(--muted);font-size:14px;min-height:21px;padding:0 10px}
+
+/* Điều khiển */
+.controls{margin-top:14px;display:flex;flex-direction:column;gap:12px}
+#task,.field{width:100%;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:var(--panel);outline:none}
+#task:focus,.field:focus{border-color:color-mix(in srgb,var(--realm) 60%,transparent)}
+#task::placeholder{color:var(--muted)}
+.recent{display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.recent button{padding:6px 12px;border-radius:99px;border:1px solid var(--line);background:var(--panel);font-size:13px;color:var(--muted)}
+.recent button:hover{color:var(--ink)}
+.primary{width:100%;padding:15px;border-radius:14px;border:none;background:var(--realm);color:#0a0d12;font-weight:600;font-size:16px;transition:transform .1s,filter .2s}
+.primary:hover{filter:brightness(1.08)}
+.primary:active{transform:scale(.98)}
+.row{display:flex;gap:10px}
+.row button{flex:1}
+.ghost{padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel);font-weight:500}
+.ghost.warn{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,transparent)}
+
+/* Thống kê */
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:22px}
+.tile{padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--panel);text-align:left}
+.tile small{display:block;font-size:11.5px;color:var(--muted)}
+.tile b{display:block;font-size:18px;font-weight:600;margin:3px 0 2px;font-variant-numeric:tabular-nums}
+.tile span{font-size:11.5px;color:var(--muted)}
+.tile .bar{height:4px;margin-top:6px}
+.road{margin-top:8px;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.road-head{gap:10px;display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.road-head b{font-family:var(--serif);font-weight:500;font-size:15px}
+.road-head span{white-space:nowrap;font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}
+.road .bar{height:6px}
+
+/* Tab */
+.tabs{display:flex;margin-top:22px;border-bottom:1px solid var(--line)}
+.tabs button{flex:1;padding:11px 4px;border:none;background:none;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;font-weight:500}
+.tabs button.on{color:var(--ink);border-bottom-color:var(--realm)}
+.panel{padding-top:12px}
+.sub{font-size:12px;color:var(--muted);margin:16px 2px 8px;text-transform:uppercase;letter-spacing:.6px}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{display:flex;align-items:center;gap:12px;padding:12px;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.item .dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid currentColor}
+.item .main{flex:1;min-width:0}
+.item .main b{font-family:var(--serif);font-weight:500;font-size:15px}
+.item .main div{font-size:12px;color:var(--muted);margin-top:2px}
+.item .main .bar{height:4px;margin-top:7px}
+.item.cur{border-color:color-mix(in srgb,var(--realm) 50%,transparent)}
+.item.lock{opacity:.45}
+.item .side{font-size:12px;color:var(--muted);text-align:right;white-space:nowrap}
+.week{display:flex;align-items:flex-end;gap:8px;height:120px;padding:10px 12px 0;border-radius:14px;border:1px solid var(--line);background:var(--panel)}
+.week div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;gap:4px;font-size:11px;color:var(--muted)}
+.week i{display:block;width:100%;max-width:26px;border-radius:6px 6px 2px 2px;background:color-mix(in srgb,var(--realm) 55%,transparent);min-height:2px}
+.week .today i{background:var(--realm)}
+.week span{padding-bottom:8px}
+.empty{text-align:center;color:var(--muted);font-size:13px;padding:18px}
+.link{display:block;margin:14px auto 0;background:none;border:none;color:var(--muted);font-size:13px;text-decoration:underline}
+.add{width:100%;margin-top:12px;padding:11px;border-radius:12px;border:1px dashed var(--line);background:none;color:var(--muted);font-size:14px}
+.add:hover{color:var(--ink);border-color:var(--realm)}
+
+/* Hộp thoại */
+.modal{position:fixed;inset:0;z-index:50;display:grid;place-items:center;background:rgba(5,7,10,.72);backdrop-filter:blur(6px);padding:16px}
+.card{width:min(100%,380px);background:#12161d;border:1px solid var(--line);border-radius:20px;padding:26px 22px;text-align:center;animation:pop .25s ease-out}
+@keyframes pop{from{transform:scale(.94);opacity:0}}
+.card h2{font-family:var(--serif);font-size:22px;font-weight:700;margin-bottom:8px}
+.card p{color:var(--muted);font-size:14px;line-height:1.55}
+.card .big{font-family:var(--serif);font-size:40px;color:var(--realm);margin:12px 0 4px}
+.card .rewards{display:flex;flex-direction:column;gap:6px;margin:16px 0;text-align:left}
+.card .rewards div{display:flex;justify-content:space-between;padding:9px 12px;border-radius:10px;background:var(--panel);font-size:14px}
+.card .rewards b{color:var(--realm);font-weight:600}
+.card .btns{display:flex;flex-direction:column;gap:8px;margin-top:18px}
+.card .form{display:flex;flex-direction:column;gap:10px;margin-top:14px;text-align:left}
+.card .form label{font-size:12.5px;color:var(--muted)}
+.card .two{display:flex;gap:10px}
+
+.flash{position:fixed;inset:0;z-index:60;pointer-events:none;opacity:0;background:radial-gradient(circle at 50% 38%,var(--realm),transparent 70%)}
+.flash.go{animation:flash 1.6s ease-out}
+.flash.thunder{background:#eef3ff;animation:thunder 2s ease-out}
+@keyframes flash{12%{opacity:.85}100%{opacity:0}}
+@keyframes thunder{0%,100%{opacity:0}4%{opacity:.95}9%{opacity:0}16%{opacity:.7}22%{opacity:0}38%{opacity:1}65%{opacity:0}}
+
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;z-index:70;padding:11px 18px;border-radius:12px;
+  background:#1a1f28;border:1px solid var(--line);font-size:14px;transition:.3s;pointer-events:none;max-width:90vw;text-align:center}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="qi"></canvas>
+<svg class="mountains" viewBox="0 0 1200 300" preserveAspectRatio="none" aria-hidden="true">
+  <path d="M0 300 L0 190 L120 120 L210 170 L330 70 L450 160 L560 110 L680 180 L790 90 L900 150 L1010 100 L1120 160 L1200 130 L1200 300Z" fill="rgba(255,255,255,.025)"/>
+  <path d="M0 300 L0 240 L150 180 L260 230 L400 160 L520 220 L640 175 L760 235 L880 185 L1000 230 L1100 200 L1200 225 L1200 300Z" fill="rgba(255,255,255,.035)"/>
+</svg>
+
+<main class="app" id="app">
+  <header class="top">
+    <div>
+      <button class="name" id="nameBtn" title="Đổi đạo hiệu">Vô Danh</button>
+      <div class="realm" id="realmLabel">Luyện Khí · Sơ kỳ</div>
+    </div>
+    <div class="chip-total"><b id="totalChip">0</b> giờ tu luyện</div>
+  </header>
+
+  <section class="tuvi">
+    <div class="tuvi-head"><span>Tu vi tầng này</span><b id="tuviText">0 / 2,5 giờ</b></div>
+    <div class="bar"><i id="tuviBar"></i></div>
+    <div class="hint" id="tuviHint"></div>
+  </section>
+
+  <section class="altar">
+    <svg class="ring" viewBox="0 0 300 300" aria-hidden="true">
+      <defs>
+        <radialGradient id="auraG">
+          <stop offset="0" style="stop-color:var(--realm);stop-opacity:.55"/>
+          <stop offset=".55" style="stop-color:var(--realm);stop-opacity:.12"/>
+          <stop offset="1" style="stop-color:var(--realm);stop-opacity:0"/>
+        </radialGradient>
+      </defs>
+      <circle class="aura" id="aura" cx="150" cy="150" r="100" fill="url(#auraG)"/>
+      <circle class="track" cx="150" cy="150" r="138"/>
+      <circle class="prog" id="prog" cx="150" cy="150" r="138" transform="rotate(-90 150 150)"/>
+      <ellipse cx="150" cy="194" rx="58" ry="8" style="fill:var(--realm)" opacity=".14"/>
+      <g>
+        <ellipse class="body" cx="150" cy="181" rx="46" ry="12"/>
+        <path class="body" d="M126 132 Q150 121 174 132 L187 174 Q150 184 113 174 Z"/>
+        <path class="detail" d="M141 129 L150 147 L159 129"/>
+        <ellipse class="body" cx="150" cy="166" rx="13" ry="6"/>
+        <circle class="body" cx="150" cy="111" r="13"/>
+        <circle class="body" cx="150" cy="94" r="6"/>
+        <path class="detail" d="M139 94 L161 94"/>
+      </g>
+    </svg>
+    <div class="time" id="time">0:00:00</div>
+    <div class="state" id="state">Sẵn sàng tu luyện</div>
+  </section>
+
+  <section class="controls" id="setup">
+    <input id="task" maxlength="40" placeholder="Tu luyện gì? (vd: Tiếng Anh, Lập trình, Vẽ)">
+    <div class="recent" id="recent"></div>
+    <button class="primary" id="startBtn">Bắt đầu tu luyện</button>
+  </section>
+
+  <section class="controls hidden" id="running">
+    <div class="row">
+      <button class="ghost" id="pauseBtn">Tạm dừng</button>
+      <button class="ghost warn" id="stopBtn">Kết thúc</button>
+    </div>
+  </section>
+
+  <section class="stats">
+    <button class="tile" id="goalTile" title="Đổi mục tiêu ngày">
+      <small>Hôm nay</small><b id="todayTime">0:00</b><span id="goalText">/ 2 giờ</span>
+      <div class="bar"><i id="goalBar"></i></div>
+    </button>
+    <div class="tile"><small>Chuỗi ngày</small><b id="streak">0</b><span>ngày liền</span></div>
+    <div class="tile"><small>Tuần này</small><b id="weekH">0</b><span>giờ</span></div>
+  </section>
+  <section class="road">
+    <div class="road-head"><b>Con đường vạn giờ</b><span id="roadText">0 / 10.000 giờ</span></div>
+    <div class="bar"><i id="roadBar"></i></div>
+    <div class="hint" id="roadHint"></div>
+  </section>
+
+  <nav class="tabs" id="tabs">
+    <button data-tab="realms" class="on">Cảnh giới</button>
+    <button data-tab="log">Nhật ký</button>
+  </nav>
+  <section class="panel" id="panel"></section>
+</main>
+
+<div class="modal hidden" id="modal"><div class="card" id="card"></div></div>
+<div class="flash" id="flash"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+/* ===================== Cấu hình ===================== */
+// Thử nhanh: mở index.html?speed=600 thì 1 giây thật = 10 phút tu luyện.
+const SPEED = Math.max(1, Number(new URLSearchParams(location.search).get('speed')) || 1);
+const KEY = 'vangio_v1';
+const HOUR = 3600000;
+const GOAL_H = 10000;                 // 10.000 giờ = thành Chân Tiên
+const STAGES = ['Sơ kỳ', 'Trung kỳ', 'Hậu kỳ', 'Đại viên mãn'];
+// from = số giờ tích lũy để bước vào cảnh giới. Mỗi cảnh giới chia đều 4 tầng.
+const REALMS = [
+  { name: 'Luyện Khí',  color: '#9fd4c4', from: 0,    note: 'Mới nhập môn' },
+  { name: 'Trúc Cơ',    color: '#7cc6ea', from: 10,   note: 'Đã có nền móng' },
+  { name: 'Kết Đan',    color: '#efc766', from: 50,   note: 'Nắm được cơ bản' },
+  { name: 'Nguyên Anh', color: '#f2996a', from: 150,  note: 'Làm được việc thật' },
+  { name: 'Hóa Thần',   color: '#e67cb2', from: 400,  note: 'Thành thạo' },
+  { name: 'Luyện Hư',   color: '#b48cf0', from: 1000, note: 'Vững tay nghề' },
+  { name: 'Hợp Thể',    color: '#8fa6ff', from: 2000, note: 'Giỏi' },
+  { name: 'Đại Thừa',   color: '#ffe3a0', from: 3500, note: 'Rất giỏi' },
+  { name: 'Độ Kiếp',    color: '#dfe8ff', from: 6000, note: 'Cận chuyên gia' },
+  { name: 'Chân Tiên',  color: '#ffd54a', from: GOAL_H, note: 'Chuyên gia, 10.000 giờ' }
+];
+const LAST = REALMS.length - 1;
+
+/* ===================== Dữ liệu ===================== */
+const def = () => ({
+  name: 'Vô Danh', created: Date.now(), totalMs: 0, days: {}, byTask: {}, log: [],
+  goal: 120, lastLevel: 0, timer: null
+});
+function load() {
+  try { const d = JSON.parse(localStorage.getItem(KEY)); if (d) return { ...def(), ...d }; } catch (e) {}
+  return def();
+}
+let S = load();
+const save = () => localStorage.setItem(KEY, JSON.stringify(S));
+
+/* ===================== Tiện ích ===================== */
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const num = (n, d = 0) => n.toLocaleString('vi-VN', { maximumFractionDigits: d });
+const fmtH = h => num(h, h < 100 ? 1 : 0);
+const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const pad = n => String(n).padStart(2, '0');
+function hms(ms) { const s = Math.floor(ms / 1000); return `${Math.floor(s / 3600)}:${pad(Math.floor(s / 60) % 60)}:${pad(s % 60)}`; }
+function hm(ms) { const m = Math.floor(ms / 60000); return `${Math.floor(m / 60)}:${pad(m % 60)}`; }
+function dur(ms) {
+  const m = Math.floor(ms / 60000), h = Math.floor(m / 60), r = m % 60;
+  if (!h) return `${r} phút`;
+  return r ? `${num(h)} giờ ${r} phút` : `${num(h)} giờ`;
+}
+
+/* ===================== Cảnh giới ===================== */
+function levelOf(h) {
+  if (h >= GOAL_H) return { r: LAST, s: 0, lo: GOAL_H, hi: GOAL_H, idx: LAST * 4 };
+  let r = 0; while (h >= REALMS[r + 1].from) r++;
+  const a = REALMS[r].from, span = (REALMS[r + 1].from - a) / 4;
+  const s = Math.min(3, Math.floor((h - a) / span));
+  return { r, s, lo: a + s * span, hi: a + (s + 1) * span, idx: r * 4 + s };
+}
+const labelOf = L => L.r === LAST ? REALMS[LAST].name : `${REALMS[L.r].name} · ${STAGES[L.s]}`;
+const nextLabel = L => L.s < 3 ? `${REALMS[L.r].name} · ${STAGES[L.s + 1]}` : REALMS[L.r + 1].name;
+
+/* ===================== Bộ đếm ===================== */
+// timer = { since: thời điểm bắt đầu chạy (null khi tạm dừng), acc: ms đã tích lũy, task, start }
+function sessionMs() {
+  const t = S.timer; if (!t) return 0;
+  return t.acc + (t.since ? (Date.now() - t.since) * SPEED : 0);
+}
+const totalH = () => (S.totalMs + sessionMs()) / HOUR;
+const todayMs = () => (S.days[dayKey()] || 0) + sessionMs();
+
+let wakeLock = null;
+async function keepAwake() { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch (e) {} }
+function releaseAwake() { try { wakeLock?.release(); } catch (e) {} wakeLock = null; }
+
+function start() {
+  ensureAudio();
+  S.timer = { since: Date.now(), acc: 0, task: $('#task').value.trim(), start: Date.now() };
+  save(); keepAwake(); renderAll(); tick();
+}
+function togglePause() {
+  const t = S.timer; if (!t) return;
+  if (t.since) { t.acc += (Date.now() - t.since) * SPEED; t.since = null; releaseAwake(); }
+  else { t.since = Date.now(); keepAwake(); }
+  save(); renderAll(); tick();
+}
+function stop() {
+  const t = S.timer; if (!t) return;
+  if (t.since) { t.acc += (Date.now() - t.since) * SPEED; t.since = null; }
+  save(); renderAll(); tick();
+  const ms = t.acc;
+  if (ms < 60000) {
+    showCard(`<h2>Chưa đủ 1 phút</h2><p>Buổi này quá ngắn nên chưa được ghi lại.</p>
+      <div class="btns"><button class="primary" data-act="resume">Tiếp tục tu luyện</button>
+      <button class="ghost warn" data-act="discard">Bỏ buổi này</button></div>`);
+    return;
+  }
+  const long = ms > 6 * HOUR;
+  showCard(`<h2>Kết thúc buổi tu luyện?</h2>
+    ${long ? `<p style="color:var(--gold)">Buổi này dài ${dur(ms)}. Nếu bạn quên bấm dừng, hãy sửa lại số phút thật.</p>` : `<p>Bạn đã tu luyện <b>${dur(ms)}</b>${t.task ? ' · ' + esc(t.task) : ''}.</p>`}
+    <div class="form"><label>Thời gian ghi lại (phút)</label>
+      <input class="field" id="editMin" type="number" min="1" value="${Math.floor(ms / 60000)}"></div>
+    <div class="btns"><button class="primary" data-act="commit">Lưu và xuất quan</button>
+    <button class="ghost" data-act="resume">Tiếp tục tu luyện</button></div>`);
+}
+function commitSession(ms) {
+  const t = S.timer; S.timer = null; releaseAwake();
+  const before = levelOf(S.totalMs / HOUR);
+  record(ms, t.task, t.start);
+  const after = levelOf(S.totalMs / HOUR);
+  S.lastLevel = after.idx; save(); renderAll(); tick(); chime();
+  showCard(`<h2>Xuất quan!</h2><p>${t.task ? esc(t.task) : 'Buổi tu luyện'} đã được ghi vào nhật ký.</p>
+    <div class="rewards">
+      <div><span>Buổi này</span><b>+${dur(ms)}</b></div>
+      <div><span>Hôm nay</span><b>${dur(S.days[dayKey()] || 0)}</b></div>
+      <div><span>Tổng tu vi</span><b>${fmtH(S.totalMs / HOUR)} giờ</b></div>
+      ${after.idx > before.idx ? `<div><span>Cảnh giới</span><b style="color:var(--gold)">${labelOf(after)}</b></div>` : ''}
+    </div>
+    <p>${after.r === LAST ? 'Bạn đã đi hết con đường vạn giờ.' : `Còn ${dur((after.hi - S.totalMs / HOUR) * HOUR)} để lên ${nextLabel(after)}.`}</p>
+    <div class="btns"><button class="primary" data-act="close">Đóng</button></div>`);
+}
+function record(ms, task, when) {
+  const k = dayKey();
+  S.totalMs += ms;
+  S.days[k] = (S.days[k] || 0) + ms;
+  const name = task || 'Khác';
+  S.byTask[name] = (S.byTask[name] || 0) + ms;
+  S.log.unshift({ t: when || Date.now(), ms, task });
+  S.log.length = Math.min(S.log.length, 300);
+}
+
+/* ===================== Lên cảnh giới ===================== */
+function checkLevel() {
+  const L = levelOf(totalH());
+  if (L.idx > S.lastLevel) {
+    S.lastLevel = L.idx; save();
+    celebrate(L);
+  } else if (L.idx < S.lastLevel) { S.lastLevel = L.idx; save(); }
+}
+function celebrate(L) {
+  const newRealm = L.s === 0;
+  const R = REALMS[L.r];
+  document.documentElement.style.setProperty('--realm', R.color);
+  flash(L.r === LAST ? 'thunder' : 'go'); chime(true);
+  setTimeout(() => flash('go'), L.r === LAST ? 1800 : 0);
+  showCard(newRealm
+    ? `<h2>${L.r === LAST ? 'Phi thăng!' : 'Đột phá cảnh giới!'}</h2><p>Tích lũy đủ ${num(R.from)} giờ, bạn bước vào</p>
+       <div class="big">${R.name}</div><p>${R.note}.${L.r === LAST ? ' Bạn đã đi hết con đường vạn giờ!' : ''}</p>
+       <div class="btns"><button class="primary" data-act="close">Tiếp tục tu luyện</button></div>`
+    : `<h2>Tu vi tăng tiến!</h2><p>${R.name} tiến vào</p><div class="big">${STAGES[L.s]}</div>
+       <div class="btns"><button class="primary" data-act="close">Tiếp tục tu luyện</button></div>`);
+}
+
+/* ===================== Giao diện ===================== */
+const C = 2 * Math.PI * 138;
+$('#prog').style.strokeDasharray = C;
+
+function streak() {
+  let n = 0; const d = new Date();
+  if (!(todayMs() >= 60000)) d.setDate(d.getDate() - 1);
+  while ((S.days[dayKey(d)] || 0) >= 60000) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function weekMs() {
+  const d = new Date(), wd = (d.getDay() + 6) % 7; let ms = sessionMs();
+  for (let i = 0; i <= wd; i++) { const x = new Date(); x.setDate(x.getDate() - i); ms += S.days[dayKey(x)] || 0; }
+  return ms;
+}
+
+// Phần thay đổi theo từng giây
+function renderLive() {
+  const h = totalH(), L = levelOf(h), R = REALMS[L.r];
+  document.documentElement.style.setProperty('--realm', R.color);
+  $('#realmLabel').textContent = labelOf(L);
+  $('#totalChip').textContent = fmtH(h);
+  const frac = L.r === LAST ? 1 : (h - L.lo) / (L.hi - L.lo);
+  if (L.r === LAST) {
+    $('#tuviText').textContent = `${fmtH(h)} giờ`;
+    $('#tuviHint').textContent = 'Đã thành Chân Tiên. Mỗi giờ tu luyện tiếp tục là đạo hạnh vô biên.';
+  } else {
+    $('#tuviText').textContent = `${fmtH(h - L.lo)} / ${fmtH(L.hi - L.lo)} giờ`;
+    $('#tuviHint').textContent = `Còn ${dur((L.hi - h) * HOUR)} để lên ${nextLabel(L)}.`;
+  }
+  $('#tuviBar').style.width = frac * 100 + '%';
+  $('#prog').style.strokeDashoffset = C * (1 - frac);
+  const aura = $('#aura');
+  aura.setAttribute('r', 72 + L.r * 7);
+  aura.style.opacity = L.r === LAST ? 1 : .35 + L.s * .15;
+
+  const tm = todayMs();
+  $('#todayTime').textContent = hm(tm);
+  $('#goalBar').style.width = Math.min(100, tm / (S.goal * 60000) * 100) + '%';
+  $('#streak').textContent = streak();
+  $('#weekH').textContent = fmtH(weekMs() / HOUR);
+
+  $('#roadText').textContent = `${fmtH(h)} / ${num(GOAL_H)} giờ`;
+  $('#roadBar').style.width = Math.min(100, h / GOAL_H * 100) + '%';
+  $('#roadHint').textContent = paceText(h);
+}
+function paceText(h) {
+  if (h >= GOAL_H) return 'Đã hoàn thành 10.000 giờ. Bạn là chuyên gia!';
+  const days = Math.min(30, Math.max(1, Math.ceil((Date.now() - S.created) / 864e5)));
+  let ms = 0; for (let i = 0; i < days; i++) { const d = new Date(); d.setDate(d.getDate() - i); ms += S.days[dayKey(d)] || 0; }
+  ms += sessionMs();
+  const perDay = ms / HOUR / days;
+  const pctTxt = `${num(h / GOAL_H * 100, 2)}%`;
+  if (perDay < .05) return `${pctTxt} chặng đường. Mỗi ngày 3 giờ thì khoảng 9 năm sẽ thành Chân Tiên.`;
+  const left = (GOAL_H - h) / perDay, years = left / 365;
+  return `${pctTxt} · trung bình ${num(perDay, 1)} giờ/ngày → còn khoảng ${years >= 1 ? num(years, 1) + ' năm' : Math.ceil(left) + ' ngày'} để thành Chân Tiên.`;
+}
+
+function renderAll() {
+  $('#nameBtn').textContent = S.name;
+  const running = !!S.timer;
+  $('#setup').classList.toggle('hidden', running);
+  $('#running').classList.toggle('hidden', !running);
+  $('#app').classList.toggle('focusing', running && !!S.timer.since);
+  if (running) $('#pauseBtn').textContent = S.timer.since ? 'Tạm dừng' : 'Tiếp tục';
+  $('#goalText').textContent = `/ ${dur(S.goal * 60000)}`;
+  const recent = Object.keys(S.byTask).filter(k => k !== 'Khác')
+    .sort((a, b) => S.byTask[b] - S.byTask[a]).slice(0, 5);
+  $('#recent').innerHTML = recent.map(k => `<button data-task="${esc(k)}">${esc(k)}</button>`).join('');
+  renderLive();
+  renderPanel();
+}
+
+let tab = 'realms';
+function renderPanel() {
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  const P = $('#panel'), h = totalH(), L = levelOf(h);
+  if (tab === 'realms') {
+    P.innerHTML = '<div class="list">' + REALMS.map((r, i) => {
+      const done = i < L.r, cur = i === L.r;
+      const range = i === LAST ? `${num(GOAL_H)} giờ` : `${num(r.from)} – ${num(REALMS[i + 1].from)} giờ`;
+      const p = i === LAST ? (h >= GOAL_H ? 1 : 0) : Math.max(0, Math.min(1, (h - r.from) / (REALMS[i + 1].from - r.from)));
+      return `<div class="item ${cur ? 'cur' : ''} ${i > L.r ? 'lock' : ''}">
+        <span class="dot" style="color:${r.color};background:${done || cur ? r.color : 'transparent'}"></span>
+        <div class="main"><b>${r.name}</b><div>${range} · ${r.note}</div>
+          ${cur && i !== LAST ? `<div class="bar"><i style="width:${p * 100}%"></i></div>` : ''}</div>
+        <div class="side">${done ? '✓' : cur ? (i === LAST ? '✓' : STAGES[L.s]) : ''}</div></div>`;
+    }).join('') + '</div>';
+  } else {
+    const days = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return d; });
+    const vals = days.map((d, i) => (S.days[dayKey(d)] || 0) + (i === 6 ? sessionMs() : 0));
+    const max = Math.max(HOUR, ...vals);
+    const wd = ['CN', 'T2', 'T3', 'T4', 'T5', 'T6', 'T7'];
+    const week = '<div class="week">' + days.map((d, i) =>
+      `<div class="${i === 6 ? 'today' : ''}" title="${dur(vals[i])}"><small>${vals[i] >= 60000 ? fmtH(vals[i] / HOUR) : ''}</small><i style="height:${vals[i] / max * 70}%"></i><span>${wd[d.getDay()]}</span></div>`).join('') + '</div>';
+    const tasks = Object.entries(S.byTask).sort((a, b) => b[1] - a[1]);
+    const tmax = tasks.length ? tasks[0][1] : 1;
+    const taskHtml = tasks.length ? '<div class="list">' + tasks.slice(0, 8).map(([k, v]) =>
+      `<div class="item"><div class="main"><b>${esc(k)}</b><div class="bar"><i style="width:${v / tmax * 100}%"></i></div></div>
+       <div class="side">${fmtH(v / HOUR)} giờ</div></div>`).join('') + '</div>' : '';
+    const items = S.log.slice(0, 30).map(e => {
+      const d = new Date(e.t);
+      return `<div class="item"><div class="main"><b>${e.task ? esc(e.task) : 'Tu luyện'}</b>
+        <div>${pad(d.getHours())}:${pad(d.getMinutes())} · ${d.getDate()}/${d.getMonth() + 1}${e.manual ? ' · ghi tay' : ''}</div></div>
+        <div class="side">${dur(e.ms)}</div></div>`;
+    }).join('');
+    P.innerHTML = '<div class="sub" style="margin-top:4px">7 ngày qua (giờ)</div>' + week
+      + (taskHtml ? '<div class="sub">Theo việc</div>' + taskHtml : '')
+      + '<div class="sub">Các buổi gần đây</div>'
+      + (items ? `<div class="list">${items}</div>` : '<div class="empty">Chưa có buổi tu luyện nào. Bắt đầu buổi đầu tiên nhé.</div>')
+      + '<button class="add" data-act="manual">+ Ghi thêm thời gian đã làm</button>'
+      + '<button class="link" data-act="reset">Xóa toàn bộ dữ liệu</button>';
+  }
+}
+
+let lastSec = -1;
+function tick() {
+  const t = S.timer;
+  if (!t) {
+    $('#time').textContent = '0:00:00';
+    $('#state').textContent = 'Sẵn sàng tu luyện';
+    document.title = 'Vạn Giờ Tu Tiên';
+    return;
+  }
+  const ms = sessionMs();
+  $('#time').textContent = hms(ms);
+  $('#state').textContent = (t.since ? 'Đang tu luyện' : 'Tạm dừng') + (t.task ? ' · ' + t.task : '');
+  document.title = `${hms(ms)} · ${t.task || 'Tu luyện'}`;
+  const sec = Math.floor(ms / 1000);
+  if (sec !== lastSec) {
+    lastSec = sec; renderLive(); checkLevel();
+    if (tab === 'log' && sec % 60 === 0) renderPanel();
+  }
+}
+
+/* ===================== Hộp thoại, hiệu ứng, âm thanh ===================== */
+function showCard(html) { $('#card').innerHTML = html; $('#modal').classList.remove('hidden'); }
+function closeCard() { $('#modal').classList.add('hidden'); }
+function flash(kind) {
+  const f = $('#flash'); f.className = 'flash'; void f.offsetWidth; f.className = 'flash ' + kind;
+}
+let toastT;
+function toast(msg) { const el = $('#toast'); el.textContent = msg; el.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), 2600); }
+let AC = null;
+function ensureAudio() { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); AC.resume(); } catch (e) {} }
+function chime(grand) {
+  try {
+    ensureAudio(); const now = AC.currentTime;
+    const notes = grand ? [196, 293.66, 392, 587.33, 783.99] : [220, 329.63, 440];
+    notes.forEach((f, i) => {
+      const o = AC.createOscillator(), g = AC.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      const t0 = now + i * (grand ? .12 : .02);
+      g.gain.setValueAtTime(.0001, t0);
+      g.gain.exponentialRampToValueAtTime(.2 / (i + 1), t0 + .02);
+      g.gain.exponentialRampToValueAtTime(.0001, t0 + 3.2);
+      o.connect(g).connect(AC.destination); o.start(t0); o.stop(t0 + 3.3);
+    });
+  } catch (e) {}
+}
+function manualForm() {
+  showCard(`<h2>Ghi thêm thời gian</h2><p>Dành cho lúc bạn học hay làm mà quên bật đồng hồ.</p>
+    <div class="form">
+      <label>Việc đã làm</label><input class="field" id="mTask" maxlength="40" placeholder="vd: Tiếng Anh">
+      <div class="two">
+        <div style="flex:1"><label>Giờ</label><input class="field" id="mH" type="number" min="0" value="0"></div>
+        <div style="flex:1"><label>Phút</label><input class="field" id="mM" type="number" min="0" max="59" value="30"></div>
+      </div></div>
+    <div class="btns"><button class="primary" data-act="manualSave">Ghi vào nhật ký</button>
+    <button class="ghost" data-act="close">Hủy</button></div>`);
+}
+
+/* ===================== Sự kiện ===================== */
+$('#startBtn').onclick = start;
+$('#pauseBtn').onclick = togglePause;
+$('#stopBtn').onclick = stop;
+$('#task').onkeydown = e => { if (e.key === 'Enter') start(); };
+$('#recent').onclick = e => { if (e.target.dataset.task) $('#task').value = e.target.dataset.task; };
+$('#nameBtn').onclick = () => {
+  const n = prompt('Đạo hiệu của bạn:', S.name);
+  if (n && n.trim()) { S.name = n.trim().slice(0, 24); save(); renderAll(); }
+};
+$('#goalTile').onclick = () => {
+  const g = parseInt(prompt('Mục tiêu tu luyện mỗi ngày (phút):', S.goal), 10);
+  if (g > 0 && g <= 1440) { S.goal = g; save(); renderAll(); }
+};
+$('#tabs').onclick = e => { if (e.target.dataset.tab) { tab = e.target.dataset.tab; renderPanel(); } };
+$('#panel').onclick = e => {
+  const act = e.target.dataset.act;
+  if (act === 'manual') manualForm();
+  if (act === 'reset' && confirm('Xóa toàn bộ thời gian tu luyện và nhật ký? Không thể hoàn tác.')) {
+    localStorage.removeItem(KEY); S = def(); renderAll(); tick();
+  }
+};
+$('#modal').onclick = e => {
+  const act = e.target.dataset.act;
+  if (e.target.id === 'modal') return closeCard();
+  if (act === 'close') closeCard();
+  if (act === 'resume') { closeCard(); if (S.timer && !S.timer.since) togglePause(); }
+  if (act === 'discard') { S.timer = null; releaseAwake(); save(); closeCard(); renderAll(); tick(); }
+  if (act === 'commit') {
+    const m = parseInt($('#editMin').value, 10);
+    if (!(m >= 1)) return toast('Nhập số phút hợp lệ');
+    commitSession(m * 60000);
+  }
+  if (act === 'manualSave') {
+    const ms = ((parseInt($('#mH').value, 10) || 0) * 60 + (parseInt($('#mM').value, 10) || 0)) * 60000;
+    if (ms < 60000 || ms > 24 * HOUR) return toast('Nhập từ 1 phút đến 24 giờ');
+    const before = levelOf(S.totalMs / HOUR);
+    record(ms, $('#mTask').value.trim(), Date.now());
+    S.log[0].manual = true;
+    save(); closeCard(); renderAll(); toast(`Đã ghi thêm ${dur(ms)}`);
+    const after = levelOf(S.totalMs / HOUR);
+    if (after.idx > before.idx) { S.lastLevel = after.idx; save(); celebrate(after); }
+  }
+};
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.timer?.since) keepAwake(); });
+
+/* ===================== Linh khí (hạt) ===================== */
+const cv = $('#qi'), cx = cv.getContext('2d');
+let W, H, DPR, parts = [];
+function resize() { DPR = Math.min(2, devicePixelRatio || 1); W = cv.width = innerWidth * DPR; H = cv.height = innerHeight * DPR; }
+function spawn(p, anywhere) {
+  p.x = Math.random() * W; p.y = anywhere ? Math.random() * H : H + Math.random() * 40 * DPR;
+  p.r = (Math.random() * 1.5 + .5) * DPR; p.a = Math.random() * .5 + .15;
+  p.vx = (Math.random() - .5) * .25 * DPR; p.vy = -(Math.random() * .35 + .1) * DPR;
+  return p;
+}
+resize(); addEventListener('resize', resize);
+for (let i = 0; i < 70; i++) parts.push(spawn({}, true));
+function loop() {
+  requestAnimationFrame(loop);
+  if (document.hidden) return;
+  cx.clearRect(0, 0, W, H);
+  const focusing = S.timer && S.timer.since;
+  const rb = $('.ring').getBoundingClientRect();
+  const tx = (rb.left + rb.width / 2) * DPR, ty = (rb.top + rb.height / 2) * DPR;
+  cx.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--realm').trim() || '#9fd4c4';
+  cx.globalCompositeOperation = 'lighter';
+  for (const p of parts) {
+    if (focusing) {
+      const dx = tx - p.x, dy = ty - p.y, d = Math.hypot(dx, dy) || 1;
+      p.vx = p.vx * .97 + dx / d * .09 * DPR; p.vy = p.vy * .97 + dy / d * .09 * DPR;
+      if (d < 40 * DPR) spawn(p, true);
+    } else {
+      p.vx *= .99; p.vy = p.vy * .99 - .004 * DPR;
+      if (p.y < -10 || p.x < -10 || p.x > W + 10) spawn(p, false);
+    }
+    p.x += p.vx; p.y += p.vy;
+    cx.globalAlpha = p.a; cx.beginPath(); cx.arc(p.x, p.y, p.r, 0, 7); cx.fill();
+  }
+  cx.globalAlpha = 1;
+}
+
+/* ===================== Khởi động ===================== */
+S.lastLevel = Math.max(S.lastLevel, levelOf(S.totalMs / HOUR).idx);
+renderAll();
+tick();
+setInterval(tick, 250);
+loop();
+</script>
+</body>
+</html>
