@@ -57,7 +57,7 @@ namespace MacKiem
     public class TranDau : MonoBehaviour
     {
         public static TranDau I;
-        static bool vaoNgay;  // "Tu luyện lại" thì bỏ qua màn chính
+        static bool vaoNgay, moDongPhuNgay;  // "Tu luyện lại" vào thẳng trận; "Động phủ" từ màn kết thúc mở thẳng Động phủ
         static readonly Dictionary<string, Sprite> anhYeuMa = new();
         static readonly Dictionary<string, ClipQuai> clipYeuMa = new();
         static bool daNapClip;
@@ -165,6 +165,13 @@ namespace MacKiem
         [Tooltip("Niết bàn: sát thương gây lên yêu ma khi hồi sinh")] public float nietBanSatThuong = 200f;
         [Tooltip("Niết bàn: lực đẩy lùi yêu ma khi hồi sinh")] public float nietBanDayLui = 4.5f;
 
+        [Header("Linh thạch thưởng sau trận")]
+        [Tooltip("Số yêu ma cần diệt để nhận 1 Linh thạch")] public int ltQuaiMoiVien = 20;
+        [Tooltip("Linh thạch thưởng cho mỗi tầng tu vi (Lv)")] public int ltMoiTang = 3;
+        [Tooltip("Linh thạch thưởng cho mỗi đại cảnh giới đã qua")] public int ltMoiCanhGioi = 15;
+        [Tooltip("Linh thạch thưởng cho mỗi đạo lôi đã qua")] public int ltMoiDaoLoi = 10;
+        [Tooltip("Linh thạch thưởng thêm khi độ kiếp thành công")] public int ltThuongDoKiep = 100;
+
         [Header("Hoạt ảnh yêu ma")]
         [Tooltip("Hệ số tốc độ chạy chuỗi khung hoạt ảnh yêu ma")] public float tocDoHoatAnh = 1f;
         [Tooltip("Ma tướng: chu kỳ diễn hoạt ảnh chém khi áp sát (giây)")] public float maTuongChuKyChem = 3f;
@@ -187,6 +194,12 @@ namespace MacKiem
         public float MocLoiKiep => batDauLoiKiepNgay ? 10f : thoiGianDoKiep;
         public bool DaVanKiem { get; private set; }
         public bool DaLoiNguc { get; private set; }
+        public int LtTran { get; private set; }
+        public int LtDietYeu { get; private set; }
+        public int LtTuVi { get; private set; }
+        public int LtCanhGioi { get; private set; }
+        public int LtLoiKiep { get; private set; }
+        public int LtDoKiep { get; private set; }
         public readonly int[] sk = new int[5];
         public KyLuc kyLuc = new();
         public string RealmName => REALMS[Mathf.Min(9, (Lv - 1) / 5)] + " tầng " + ((Lv - 1) % 5 + 1);
@@ -239,7 +252,7 @@ namespace MacKiem
         Material lineMat; TMP_FontAsset numFont; CinemachineImpulseSource impulse; GiaoDien ui; AmThanh am;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        static void DatLaiBienTinh() { anhYeuMa.Clear(); clipYeuMa.Clear(); daNapClip = false; I = null; vaoNgay = false; }
+        static void DatLaiBienTinh() { anhYeuMa.Clear(); clipYeuMa.Clear(); daNapClip = false; I = null; vaoNgay = false; moDongPhuNgay = false; }
 
         static Sprite TaiAnhYeuMa(string id, Vector2? pivot = null)
         {
@@ -350,7 +363,9 @@ namespace MacKiem
             var cm = FindAnyObjectByType<CinemachineCamera>();
             if (cm) { cm.Follow = player; cm.ForceCameraPosition(new Vector3(p.x, p.y + .9f, -10), Quaternion.identity); }
             DocKyLuc();
-            if (vaoNgay) { vaoNgay = false; StartRun(); } else SetState(TrangThai.Cho);
+            if (vaoNgay) { vaoNgay = false; StartRun(); }
+            else if (moDongPhuNgay) { moDongPhuNgay = false; SetState(TrangThai.DongPhu); }
+            else SetState(TrangThai.Cho);
         }
 
         void OnDestroy() { if (I == this) I = null; Time.timeScale = 1; }
@@ -373,8 +388,9 @@ namespace MacKiem
             else if (!on && State == TrangThai.TamDung) SetState(TrangThai.Choi);
         }
         /// Tải lại cảnh để ván mới sạch hẳn; vào thẳng trận, không qua màn chính.
-        public void TuLuyenLai() { vaoNgay = true; Time.timeScale = 1; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
-        public void VeManChinh() { vaoNgay = false; Time.timeScale = 1; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
+        public void TuLuyenLai() { vaoNgay = true; moDongPhuNgay = false; Time.timeScale = 1; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
+        public void VeManChinh() { vaoNgay = false; moDongPhuNgay = false; Time.timeScale = 1; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
+        public void VeDongPhu() { vaoNgay = false; moDongPhuNgay = true; Time.timeScale = 1; SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex); }
         public void Win() { if (State == TrangThai.Choi) EndRun(true); }
         public void Lose() { if (State == TrangThai.Choi) { Hp = 0; EndRun(false); } }
 
@@ -435,6 +451,17 @@ namespace MacKiem
             bool moi = Lv > kyLuc.lv || (Lv == kyLuc.lv && T > kyLuc.t);
             if (moi) { kyLuc.lv = Lv; kyLuc.t = T; kyLuc.kills = Kills; }
             if (won) kyLuc.thang++;
+
+            int canhGioi = Mathf.Max(0, (Lv - 1) / 5);
+            LtDietYeu = ltQuaiMoiVien > 0 ? Kills / ltQuaiMoiVien : 0;
+            LtTuVi = Lv * ltMoiTang;
+            LtCanhGioi = canhGioi * ltMoiCanhGioi;
+            LtLoiKiep = DaoLoiDaQua * ltMoiDaoLoi;
+            LtDoKiep = won ? ltThuongDoKiep : 0;
+            LtTran = LtDietYeu + LtTuVi + LtCanhGioi + LtLoiKiep + LtDoKiep;
+            kyLuc.linhThach += LtTran;
+            kyLuc.tongLinhThach += LtTran;
+
             LuuKyLuc();
             SetState(won ? TrangThai.Thang : TrangThai.Thua);
         }

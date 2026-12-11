@@ -17,12 +17,12 @@ namespace MacKiem
     {
         TranDau G; TMP_FontAsset fSerif, fSans;
         RectTransform root; CanvasGroup hud, title, dongPhu, pick, pause, end;
-        TMP_Text realm, hpTxt, xpTxt, timer, goal, kills, skills, hint, toast, prompt, record, titleStone, dpStone, pickHead, endHead, endStats, endRecord;
+        TMP_Text realm, hpTxt, xpTxt, timer, goal, kills, skills, hint, toast, prompt, record, titleStone, dpStone, pickHead, endHead, endStats, endRecord, endStone, endStoneDetail;
         Image hpFill, xpFill, flash, fade, loiKiepToi; RectTransform pickRow; readonly List<int> pickIds = new();
         class TheDongPhu { public Image nen; public TMP_Text tieu, hieuUng, nutTxt; public Button nut; }
         readonly List<TheDongPhu> dpCards = new();
         float hpShow = 1, xpShow, toiShow;
-        Coroutine toastCo, flashCo;
+        Coroutine toastCo, flashCo, endStoneCo;
 
         // ---------- phông chữ hệ thống có dấu tiếng Việt ----------
         public static TMP_FontAsset OsFont(params (string fam, string style)[] cands)
@@ -206,6 +206,19 @@ namespace MacKiem
             endStats.text = "Đạt " + G.RealmName + ", diệt " + G.Kills + " yêu ma trong " + Clock(G.T) + "." + loi;
             bool rec = Mathf.Approximately(G.kyLuc.t, G.T) && G.kyLuc.lv == G.Lv;
             endRecord.text = rec ? "<color=#B8342A>Kỷ lục mới!</color>" : "";
+
+            if (endStoneCo != null) StopCoroutine(endStoneCo);
+            int tong = G.LtTran;
+            endStone.text = "+0 Linh thạch";
+            endStoneCo = StartCoroutine(Tween(.8f, k => endStone.text = "+" + SoDep(Mathf.RoundToInt(tong * k)) + " Linh thạch"));
+            var chiTiet = new List<string>(5);
+            if (G.LtDietYeu > 0) chiTiet.Add("Diệt yêu " + SoDep(G.LtDietYeu));
+            if (G.LtTuVi > 0) chiTiet.Add("Tu vi " + SoDep(G.LtTuVi));
+            if (G.LtCanhGioi > 0) chiTiet.Add("Cảnh giới " + SoDep(G.LtCanhGioi));
+            if (G.LtLoiKiep > 0) chiTiet.Add("Lôi kiếp " + SoDep(G.LtLoiKiep));
+            if (G.LtDoKiep > 0) chiTiet.Add("Độ kiếp " + SoDep(G.LtDoKiep));
+            endStoneDetail.text = string.Join(" · ", chiTiet);
+
             var tf = endHead.rectTransform; StartCoroutine(Tween(.45f, k => tf.localScale = Vector3.one * OutBack(k)));
         }
 
@@ -391,13 +404,16 @@ namespace MacKiem
         {
             end = Group("KetThuc"); var r = (RectTransform)end.transform;
             var scrim = Img(r, "Man", Palette.A(Palette.Muc, .5f)); Stretch(scrim.rectTransform);
-            var box = Panel(r, "Khung", new Vector2(.5f, .5f), Vector2.zero, new Vector2(980, 400), Palette.GiaySang);
-            endHead = Txt(box, "Tieu", "", fSerif, 76, Palette.Son, new Vector2(0, -30), new Vector2(920, 100), new Vector2(.5f, 1), TextAlignmentOptions.Center);
+            var box = Panel(r, "Khung", new Vector2(.5f, .5f), Vector2.zero, new Vector2(1140, 520), Palette.GiaySang);
+            endHead = Txt(box, "Tieu", "", fSerif, 76, Palette.Son, new Vector2(0, -28), new Vector2(1060, 100), new Vector2(.5f, 1), TextAlignmentOptions.Center);
             Shadow(endHead);
-            endStats = Txt(box, "SoLieu", "", fSerif, 34, Palette.Muc, new Vector2(0, -146), new Vector2(900, 50), new Vector2(.5f, 1), TextAlignmentOptions.Center);
-            endRecord = Txt(box, "KyLuc", "", fSans, 28, Palette.Muc, new Vector2(0, -200), new Vector2(900, 40), new Vector2(.5f, 1), TextAlignmentOptions.Center);
-            Place(Btn(box, "Tu luyện lại  (R)", () => G.TuLuyenLai(), 32), new Vector2(-180, -286));
-            Place(Btn(box, "Về màn chính", () => G.VeManChinh(), 32), new Vector2(180, -286));
+            endStats = Txt(box, "SoLieu", "", fSerif, 32, Palette.Muc, new Vector2(0, -138), new Vector2(1060, 48), new Vector2(.5f, 1), TextAlignmentOptions.Center);
+            endRecord = Txt(box, "KyLuc", "", fSans, 26, Palette.Muc, new Vector2(0, -188), new Vector2(1060, 36), new Vector2(.5f, 1), TextAlignmentOptions.Center);
+            endStone = Txt(box, "LinhThach", "", fSerif, 42, Palette.VangDam, new Vector2(0, -238), new Vector2(1060, 54), new Vector2(.5f, 1), TextAlignmentOptions.Center);
+            endStoneDetail = Txt(box, "ChiTietLinhThach", "", fSans, 22, Palette.MucNhat, new Vector2(0, -296), new Vector2(1060, 36), new Vector2(.5f, 1), TextAlignmentOptions.Center);
+            var bLai = Btn(box, "Tu luyện lại  (R)", () => G.TuLuyenLai(), 30); ((RectTransform)bLai.transform).sizeDelta = new Vector2(310, 64); Place(bLai, new Vector2(-340, -396));
+            var bDp = Btn(box, "Động phủ", () => G.VeDongPhu(), 30); ((RectTransform)bDp.transform).sizeDelta = new Vector2(310, 64); Place(bDp, new Vector2(0, -396));
+            var bChinh = Btn(box, "Về màn chính", () => G.VeManChinh(), 30); ((RectTransform)bChinh.transform).sizeDelta = new Vector2(310, 64); Place(bChinh, new Vector2(340, -396));
             end.gameObject.SetActive(false);
         }
 
