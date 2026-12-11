@@ -201,12 +201,19 @@ namespace MacKiem
         readonly List<SpriteRenderer> tufts = new(); ParticleSystem ps;
         Material lineMat; TMP_FontAsset numFont; CinemachineImpulseSource impulse; GiaoDien ui; AmThanh am;
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void DatLaiBienTinh() { anhYeuMa.Clear(); clipYeuMa.Clear(); daNapClip = false; I = null; vaoNgay = false; }
+
         static Sprite TaiAnhYeuMa(string id, Vector2? pivot = null)
         {
             if (string.IsNullOrEmpty(id)) return null;
-            if (anhYeuMa.TryGetValue(id, out var s)) return s;
+            if (anhYeuMa.TryGetValue(id, out var s))
+            {
+                if (s != null) return s;
+                anhYeuMa.Remove(id);
+            }
             var tex = Resources.Load<Texture2D>("YeuMa/" + id);
-            if (tex == null) return anhYeuMa[id] = null;
+            if (tex == null) return null;
             s = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivot ?? new Vector2(.5f, .15f), tex.height, 0, SpriteMeshType.FullRect);
             s.name = id;
             return anhYeuMa[id] = s;
@@ -243,7 +250,14 @@ namespace MacKiem
         {
             if (string.IsNullOrEmpty(ten)) return null;
             NapClipYeuMa();
-            return clipYeuMa.TryGetValue(ten, out var c) ? c : null;
+            if (clipYeuMa.TryGetValue(ten, out var c))
+            {
+                if (c != null && c.khung != null && c.khung.Length > 0 && c.khung[0] != null) return c;
+                clipYeuMa.Clear(); daNapClip = false;
+                NapClipYeuMa();
+                if (clipYeuMa.TryGetValue(ten, out c) && c != null && c.khung != null && c.khung.Length > 0 && c.khung[0] != null) return c;
+            }
+            return null;
         }
 
         static string ClipLapCua(string id) => id switch
@@ -781,17 +795,25 @@ namespace MacKiem
                     }
                     if (e.dem <= 0)
                     {
+                        // Chuyển sang pha nghỉ nhưng để clip vồ chạy nốt các khung tiếp đất nếu chưa xong
                         e.pha = 3; e.dem = holyThoiGianNghi;
-                        e.dangDanh = false; e.clip = e.clipLap; e.tClip = e.lechPha;
                     }
                 }
                 else
                 {
                     e.p += dir * (e.spd * .45f * dt);
                     e.tClip += dt;
+                    if (e.dangDanh && e.clip != null && (int)(e.tClip * e.clip.fps * toc) >= e.clip.khung.Length)
+                    {
+                        e.dangDanh = false; e.clip = e.clipLap; e.tClip = e.lechPha;
+                    }
                     if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
                     e.dem -= dt;
-                    if (e.dem <= 0) e.pha = 0;
+                    if (e.dem <= 0)
+                    {
+                        e.pha = 0;
+                        if (e.dangDanh) { e.dangDanh = false; e.clip = e.clipLap; e.tClip = e.lechPha; }
+                    }
                 }
                 return;
             }
@@ -804,6 +826,7 @@ namespace MacKiem
                 else e.p += new Vector2(-dir.y, dir.x) * (Mathf.Sin(T + e.ph) * e.spd * .4f * dt);
                 if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
                 e.tClip += dt;
+                e.dem -= dt;
                 if (e.dangDanh && e.clip != null)
                 {
                     int idx = (int)(e.tClip * e.clip.fps * toc);
@@ -818,18 +841,14 @@ namespace MacKiem
                         e.dangDanh = false; e.clip = e.clipLap; e.tClip = e.lechPha;
                     }
                 }
-                else
+                else if (e.dem <= 0 && l < 14f)
                 {
-                    e.dem -= dt;
-                    if (e.dem <= 0 && l < 14f)
+                    e.dem = uhonChuKyBan;
+                    if (e.clipDanh != null)
                     {
-                        e.dem = uhonChuKyBan;
-                        if (e.clipDanh != null)
-                        {
-                            e.clip = e.clipDanh; e.tClip = 0; e.dangDanh = true; e.daBanTrongClip = false;
-                        }
-                        else BanQuyHoa(e);
+                        e.clip = e.clipDanh; e.tClip = 0; e.dangDanh = true; e.daBanTrongClip = false;
                     }
+                    else BanQuyHoa(e);
                 }
                 return;
             }
