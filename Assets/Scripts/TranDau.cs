@@ -28,7 +28,16 @@ namespace MacKiem
     }
 
     [Serializable]
-    public class KyLuc { public int lv = 1; public float t; public int kills; public int thang; }
+    public class KyLuc
+    {
+        public int lv = 1;
+        public float t;
+        public int kills;
+        public int thang;
+        public int linhThach;
+        public int tongLinhThach;
+        public int[] dongPhu = new int[7];
+    }
 
     /// <summary>
     /// Trận đấu: chủ duy nhất của trạng thái ván chơi. Di chuyển, yêu ma kéo tới, công pháp tự đánh,
@@ -1476,24 +1485,56 @@ namespace MacKiem
         }
 
         // ======================================================================
-        // Kỷ lục: lưu trên máy, và lên Cloud Save khi công tắc liveops_enabled còn bật
+        // Kỷ lục, Linh thạch & Động phủ: lưu trên máy và lên Cloud Save khi liveops_enabled bật
         // ======================================================================
+        public const int SO_MUC_DONG_PHU = 7;
+
+        static void ChuanHoaDongPhu(KyLuc kl)
+        {
+            if (kl == null) return;
+            if (kl.dongPhu == null) { kl.dongPhu = new int[SO_MUC_DONG_PHU]; return; }
+            if (kl.dongPhu.Length == SO_MUC_DONG_PHU) return;
+            var moi = new int[SO_MUC_DONG_PHU];
+            Array.Copy(kl.dongPhu, moi, Mathf.Min(kl.dongPhu.Length, SO_MUC_DONG_PHU));
+            kl.dongPhu = moi;
+        }
+
+        [ContextMenu("Test: thêm 1000 Linh thạch")]
+        public void TestThem1000LinhThach()
+        {
+            ChuanHoaDongPhu(kyLuc);
+            kyLuc.linhThach += 1000;
+            kyLuc.tongLinhThach += 1000;
+            LuuKyLuc();
+            if (ui != null) ui.CapNhatKyLuc();
+        }
+
         async void DocKyLuc()
         {
             var j = PlayerPrefs.GetString("kyLuc", ""); if (j.Length > 0) { try { JsonUtility.FromJsonOverwrite(j, kyLuc); } catch { } }
+            ChuanHoaDongPhu(kyLuc);
             ui.CapNhatKyLuc();
             try
             {
                 if (!await LiveOps.IsEnabledAsync()) return;
                 var c = await PlayerSave.LoadAsync<KyLuc>(null);
                 if (this == null || c == null) return;
+                ChuanHoaDongPhu(c);
                 if (c.lv > kyLuc.lv || (c.lv == kyLuc.lv && c.t > kyLuc.t)) { kyLuc.lv = c.lv; kyLuc.t = c.t; kyLuc.kills = c.kills; }
-                kyLuc.thang = Mathf.Max(kyLuc.thang, c.thang); ui.CapNhatKyLuc();
+                kyLuc.thang = Mathf.Max(kyLuc.thang, c.thang);
+                if (c.tongLinhThach > kyLuc.tongLinhThach)
+                {
+                    kyLuc.linhThach = c.linhThach;
+                    kyLuc.tongLinhThach = c.tongLinhThach;
+                    kyLuc.dongPhu = (int[])c.dongPhu.Clone();
+                }
+                ui.CapNhatKyLuc();
             }
             catch (Exception e) { Debug.LogWarning("Không đọc được kỷ lục trên mây: " + e.Message); }
         }
         async void LuuKyLuc()
         {
+            ChuanHoaDongPhu(kyLuc);
             PlayerPrefs.SetString("kyLuc", JsonUtility.ToJson(kyLuc)); PlayerPrefs.Save();
             try { if (await LiveOps.IsEnabledAsync()) await PlayerSave.SaveAsync(kyLuc); }
             catch (Exception e) { Debug.LogWarning("Không lưu được kỷ lục lên mây: " + e.Message); }
