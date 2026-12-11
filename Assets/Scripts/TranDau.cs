@@ -10,7 +10,7 @@ using Random = UnityEngine.Random;
 
 namespace MacKiem
 {
-    public enum TrangThai { Cho, Choi, ChonCongPhap, TamDung, Thang, Thua }
+    public enum TrangThai { Cho, DongPhu, Choi, ChonCongPhap, TamDung, Thang, Thua }
     public enum HanhViQuai { DuoiThang, LaoNhanh, KhienTruoc, BanXa, VungDoc }
 
     [Serializable]
@@ -365,6 +365,8 @@ namespace MacKiem
             StateChanged?.Invoke(s);
         }
         public void StartRun() { if (State == TrangThai.Cho) { ResetRun(); am.Phat(am.bam); SetState(TrangThai.Choi); } }
+        public void MoDongPhu() { if (State == TrangThai.Cho) { am.Phat(am.bam); SetState(TrangThai.DongPhu); } }
+        public void DongDongPhu() { if (State == TrangThai.DongPhu) { am.Phat(am.bam); SetState(TrangThai.Cho); } }
         public void TamDung(bool on)
         {
             if (on && State == TrangThai.Choi) SetState(TrangThai.TamDung);
@@ -445,9 +447,17 @@ namespace MacKiem
             var kb = Keyboard.current;
             if (kb != null)
             {
-                if (State == TrangThai.Cho && (kb.anyKey.wasPressedThisFrame && !kb.escapeKey.wasPressedThisFrame)) StartRun();
-                else if (State == TrangThai.Cho && Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame) StartRun();
-                if (kb.escapeKey.wasPressedThisFrame) TamDung(State == TrangThai.Choi);
+                if (State == TrangThai.Cho)
+                {
+                    if (kb.spaceKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame || kb.numpadEnterKey.wasPressedThisFrame) StartRun();
+                    else if (kb.dKey.wasPressedThisFrame) MoDongPhu();
+                }
+                else if (State == TrangThai.DongPhu)
+                {
+                    if (kb.escapeKey.wasPressedThisFrame) DongDongPhu();
+                }
+                else if (kb.escapeKey.wasPressedThisFrame) TamDung(State == TrangThai.Choi);
+
                 if (kb.tKey.wasPressedThisFrame && (State == TrangThai.Choi || State == TrangThai.Cho)) tuDong = !tuDong;
                 if ((State == TrangThai.Thang || State == TrangThai.Thua) && (kb.rKey.wasPressedThisFrame || kb.enterKey.wasPressedThisFrame)) TuLuyenLai();
                 if (State == TrangThai.ChonCongPhap)

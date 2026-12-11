@@ -16,9 +16,11 @@ namespace MacKiem
     public class GiaoDien : MonoBehaviour
     {
         TranDau G; TMP_FontAsset fSerif, fSans;
-        RectTransform root; CanvasGroup hud, title, pick, pause, end;
-        TMP_Text realm, hpTxt, xpTxt, timer, goal, kills, skills, hint, toast, prompt, record, pickHead, endHead, endStats, endRecord;
+        RectTransform root; CanvasGroup hud, title, dongPhu, pick, pause, end;
+        TMP_Text realm, hpTxt, xpTxt, timer, goal, kills, skills, hint, toast, prompt, record, titleStone, dpStone, pickHead, endHead, endStats, endRecord;
         Image hpFill, xpFill, flash, fade, loiKiepToi; RectTransform pickRow; readonly List<int> pickIds = new();
+        class TheDongPhu { public Image nen; public TMP_Text tieu, hieuUng, nutTxt; public Button nut; }
+        readonly List<TheDongPhu> dpCards = new();
         float hpShow = 1, xpShow, toiShow;
         Coroutine toastCo, flashCo;
 
@@ -56,7 +58,7 @@ namespace MacKiem
             root = (RectTransform)cv.transform;
 
             loiKiepToi = Img(root, "ToiLoiKiep", Color.clear); Stretch(loiKiepToi.rectTransform); loiKiepToi.raycastTarget = false;
-            BuildHud(); BuildTitle(); BuildPick(); BuildPause(); BuildEnd();
+            BuildHud(); BuildTitle(); BuildDongPhu(); BuildPick(); BuildPause(); BuildEnd();
             flash = Img(root, "ChopSang", Color.clear); Stretch(flash.rectTransform); flash.raycastTarget = false;
             fade = Img(root, "ChuyenCanh", Palette.Muc); Stretch(fade.rectTransform); fade.raycastTarget = false;
             StartCoroutine(Tween(.45f, k => fade.color = Palette.A(Palette.Muc, 1 - k)));
@@ -67,11 +69,13 @@ namespace MacKiem
 
         void OnState(TrangThai s)
         {
-            Show(hud, s != TrangThai.Cho);
+            Show(hud, s != TrangThai.Cho && s != TrangThai.DongPhu);
             Show(title, s == TrangThai.Cho);
+            Show(dongPhu, s == TrangThai.DongPhu);
             Show(pick, s == TrangThai.ChonCongPhap);
             Show(pause, s == TrangThai.TamDung);
             Show(end, s == TrangThai.Thang || s == TrangThai.Thua);
+            if (s == TrangThai.DongPhu) CapNhatDongPhu();
             if (s == TrangThai.Thang || s == TrangThai.Thua) FillEnd(s == TrangThai.Thang);
             if (s == TrangThai.Choi && EventSystem.current) EventSystem.current.SetSelectedGameObject(null);
         }
@@ -125,11 +129,14 @@ namespace MacKiem
         }
 
         public static string Clock(float t) => ((int)t / 60) + ":" + ((int)t % 60).ToString("00");
+        public static string SoDep(int n) => n.ToString("#,0", System.Globalization.CultureInfo.InvariantCulture).Replace(',', '.');
 
         public void CapNhatKyLuc()
         {
             var r = G.kyLuc;
             record.text = r.t > 0 ? "Kỷ lục: " + TranDau.REALMS[Mathf.Min(9, (r.lv - 1) / 5)] + " tầng " + ((r.lv - 1) % 5 + 1) + " · trụ " + Clock(r.t) + " · " + r.kills + " yêu ma" + (r.thang > 0 ? " · độ kiếp " + r.thang + " lần" : "") : "Chưa có kỷ lục. Ván đầu tiên đang chờ.";
+            if (titleStone) titleStone.text = "Linh thạch: " + SoDep(r.linhThach);
+            if (dongPhu && dongPhu.gameObject.activeSelf) CapNhatDongPhu();
         }
 
         // ======================================================================
@@ -230,11 +237,127 @@ namespace MacKiem
             var name = Txt(r, "TenGame", "Mặc Kiếm Tu Tiên", fSerif, 132, Palette.Son, new Vector2(0, 300), new Vector2(1600, 170), new Vector2(.5f, .5f), TextAlignmentOptions.Center);
             Shadow(name);
             Txt(r, "MoTa", "Trụ vững 5 phút giữa bầy yêu ma để độ kiếp. Kiếm tự bay, bạn chỉ cần né.", fSerif, 34, Palette.Muc, new Vector2(0, 200), new Vector2(1600, 50), new Vector2(.5f, .5f), TextAlignmentOptions.Center);
-            prompt = Txt(r, "Nhan", "NHẤN PHÍM BẤT KỲ ĐỂ NHẬP ĐẠO", fSans, 30, Palette.Muc, new Vector2(0, -300), new Vector2(1200, 50), new Vector2(.5f, .5f), TextAlignmentOptions.Center);
-            prompt.characterSpacing = 18;
-            record = Txt(r, "KyLuc", "", fSans, 24, Palette.MucNhat, new Vector2(0, -360), new Vector2(1400, 40), new Vector2(.5f, .5f), TextAlignmentOptions.Center);
-            Txt(r, "Phim", "WASD hoặc phím mũi tên để di chuyển · T để nhân vật tự di chuyển", fSans, 22, Palette.MucNhat, new Vector2(0, 24), new Vector2(1400, 34), new Vector2(.5f, 0), TextAlignmentOptions.Center);
+            prompt = Txt(r, "Nhan", "NHẤN PHÍM CÁCH ĐỂ NHẬP ĐẠO", fSans, 28, Palette.Muc, new Vector2(0, -188), new Vector2(1200, 44), new Vector2(.5f, .5f), TextAlignmentOptions.Center);
+            prompt.characterSpacing = 14;
+            var bVao = Btn(r, "Nhập đạo", () => G.StartRun(), 34);
+            var rv = (RectTransform)bVao.transform; rv.anchorMin = rv.anchorMax = rv.pivot = new Vector2(.5f, .5f); rv.anchoredPosition = new Vector2(-180, -264);
+            var bDp = Btn(r, "Động phủ  (D)", () => G.MoDongPhu(), 34);
+            var rd = (RectTransform)bDp.transform; rd.anchorMin = rd.anchorMax = rd.pivot = new Vector2(.5f, .5f); rd.anchoredPosition = new Vector2(180, -264);
+            titleStone = Txt(r, "LinhThach", "Linh thạch: 0", fSerif, 30, Palette.VangDam, new Vector2(0, -342), new Vector2(1000, 44), new Vector2(.5f, .5f), TextAlignmentOptions.Center);
+            record = Txt(r, "KyLuc", "", fSans, 24, Palette.MucNhat, new Vector2(0, -392), new Vector2(1400, 40), new Vector2(.5f, .5f), TextAlignmentOptions.Center);
+            Txt(r, "Phim", "WASD hoặc phím mũi tên để di chuyển · T bật/tắt tự di chuyển · D mở Động phủ", fSans, 22, Palette.MucNhat, new Vector2(0, 24), new Vector2(1400, 34), new Vector2(.5f, 0), TextAlignmentOptions.Center);
             title.gameObject.SetActive(false);
+        }
+
+        void BuildDongPhu()
+        {
+            dongPhu = Group("DongPhu"); var r = (RectTransform)dongPhu.transform;
+            var scrim = Img(r, "Man", Palette.A(Palette.Muc, .52f)); Stretch(scrim.rectTransform);
+            var box = Panel(r, "Khung", new Vector2(.5f, .5f), Vector2.zero, new Vector2(1640, 880), Palette.GiaySang);
+            Txt(box, "Tieu", "Động phủ", fSerif, 56, Palette.Muc, new Vector2(0, -24), new Vector2(800, 70), new Vector2(.5f, 1), TextAlignmentOptions.Center);
+            dpStone = Txt(box, "SoDu", "Linh thạch: 0", fSerif, 30, Palette.VangDam, new Vector2(0, -96), new Vector2(800, 42), new Vector2(.5f, 1), TextAlignmentOptions.Center);
+
+            var gridGo = new GameObject("Luoi", typeof(RectTransform));
+            var gr = (RectTransform)gridGo.transform; gr.SetParent(box, false);
+            gr.anchorMin = gr.anchorMax = gr.pivot = new Vector2(.5f, 1); gr.anchoredPosition = new Vector2(0, -156); gr.sizeDelta = new Vector2(1560, 580);
+            var gl = gridGo.AddComponent<GridLayoutGroup>();
+            gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 4;
+            gl.cellSize = new Vector2(372, 266); gl.spacing = new Vector2(24, 24); gl.childAlignment = TextAnchor.UpperCenter;
+
+            dpCards.Clear();
+            int soMuc = G.bangDongPhu != null ? G.bangDongPhu.Length : 0;
+            for (int i = 0; i < soMuc; i++)
+            {
+                int idx = i;
+                var card = Panel(gr, "Muc_" + i, new Vector2(.5f, .5f), Vector2.zero, new Vector2(372, 266), Palette.Giay);
+                var cardImg = card.GetComponent<Image>();
+                var tieu = Txt(card, "Tieu", "", fSerif, 28, Palette.Muc, new Vector2(20, -16), new Vector2(332, 68));
+                var hieuUng = Txt(card, "HieuUng", "", fSans, 21, Palette.MucNhat, new Vector2(20, -92), new Vector2(332, 82));
+                var nut = Btn(card, "", () =>
+                {
+                    if (G.NangCapDongPhu(idx))
+                    {
+                        StartCoroutine(ChopThe(cardImg));
+                        CapNhatDongPhu();
+                    }
+                }, 22);
+                var nr = (RectTransform)nut.transform;
+                nr.anchorMin = nr.anchorMax = nr.pivot = new Vector2(.5f, 0);
+                nr.anchoredPosition = new Vector2(0, 18);
+                nr.sizeDelta = new Vector2(332, 56);
+                dpCards.Add(new TheDongPhu { nen = cardImg, tieu = tieu, hieuUng = hieuUng, nut = nut, nutTxt = nut.GetComponentInChildren<TMP_Text>() });
+            }
+
+            var bVe = Btn(box, "Trở về  (Esc)", () => G.DongDongPhu(), 30);
+            var rVe = (RectTransform)bVe.transform;
+            rVe.anchorMin = rVe.anchorMax = rVe.pivot = new Vector2(.5f, 0);
+            rVe.anchoredPosition = new Vector2(0, 32);
+            dongPhu.gameObject.SetActive(false);
+        }
+
+        void CapNhatDongPhu()
+        {
+            if (dpStone) dpStone.text = "Linh thạch: " + SoDep(G.kyLuc.linhThach);
+            if (G.bangDongPhu == null) return;
+            string hexVangDam = ColorUtility.ToHtmlStringRGB(Palette.VangDam);
+            for (int i = 0; i < dpCards.Count && i < G.bangDongPhu.Length; i++)
+            {
+                var c = dpCards[i];
+                var m = G.bangDongPhu[i];
+                int cap = G.CapDongPhu(i);
+                bool max = cap >= m.capToiDa;
+                string mauCap = max ? hexVangDam : "3F8F7A";
+                c.tieu.text = "<b>" + m.ten + "</b>\n<size=72%><color=#" + mauCap + ">Cấp " + cap + "/" + m.capToiDa + "</color></size>";
+                c.hieuUng.text = max ? MoTaHieuUng(i, cap) : MoTaHieuUng(i, cap) + " → " + MoTaGiaTri(i, cap + 1);
+                if (max)
+                {
+                    c.nut.interactable = false;
+                    c.nutTxt.text = "Đã viên mãn";
+                    c.nutTxt.color = Palette.VangDam;
+                    var cb = c.nut.colors; cb.disabledColor = Color.Lerp(Palette.GiaySang, Palette.Vang, .18f); c.nut.colors = cb;
+                }
+                else
+                {
+                    int gia = G.GiaNangDongPhu(i);
+                    bool du = G.kyLuc.linhThach >= gia;
+                    c.nut.interactable = du;
+                    c.nutTxt.text = "Nâng cấp · " + SoDep(gia) + " Linh thạch";
+                    c.nutTxt.color = du ? Palette.Muc : Palette.MucNhat;
+                    var cb = c.nut.colors; cb.disabledColor = Palette.A(Palette.GiayToi, .75f); c.nut.colors = cb;
+                }
+            }
+        }
+
+        string MoTaHieuUng(int idx, int cap)
+        {
+            if (idx == TranDau.DP_NIETBAN)
+                return cap > 0 ? "Hồi sinh 1 lần (" + Mathf.RoundToInt(G.bangDongPhu[idx].giaTriMoiCap * 100) + "% máu)" : "Chưa mở";
+            string nhan = idx switch
+            {
+                TranDau.DP_CANCOT => "Khí huyết ",
+                TranDau.DP_KIEMY => "Sát thương ",
+                TranDau.DP_NGOTINH => "Linh khí ",
+                TranDau.DP_THANPHAP => "Tốc độ ",
+                TranDau.DP_TUKHI => "Tầm hút ",
+                TranDau.DP_HOINGUYEN => "Hồi máu ",
+                _ => ""
+            };
+            return nhan + MoTaGiaTri(idx, cap);
+        }
+
+        string MoTaGiaTri(int idx, int cap)
+        {
+            float v = G.bangDongPhu[idx].giaTriMoiCap * cap;
+            if (idx == TranDau.DP_NIETBAN) return "Hồi sinh 1 lần (" + Mathf.RoundToInt(G.bangDongPhu[idx].giaTriMoiCap * 100) + "% máu)";
+            if (idx == TranDau.DP_HOINGUYEN) return "+" + v.ToString("0.##") + "/giây";
+            return "+" + Mathf.RoundToInt(v * 100) + "%";
+        }
+
+        IEnumerator ChopThe(Image img)
+        {
+            if (img == null) yield break;
+            Color goc = Palette.Giay, sang = Color.Lerp(Palette.GiaySang, Palette.Vang, .35f);
+            yield return Tween(.28f, k => { if (img) img.color = Color.Lerp(sang, goc, k); });
         }
 
         void BuildPick()
