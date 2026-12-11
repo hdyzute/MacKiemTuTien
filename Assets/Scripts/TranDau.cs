@@ -40,6 +40,8 @@ namespace MacKiem
         public static TranDau I;
         static bool vaoNgay;  // "Tu luyện lại" thì bỏ qua màn chính
         static readonly Dictionary<string, Sprite> anhYeuMa = new();
+        static readonly Dictionary<string, ClipQuai> clipYeuMa = new();
+        static bool daNapClip;
 
         public const int KIEM = 0, LOI = 1, TRAN = 2, HUT = 3, THAN = 4, TH_KIEM = 5, TH_LOI = 6;
         public static bool LaTienHoa(int id) => id >= 5;
@@ -126,6 +128,11 @@ namespace MacKiem
         [Tooltip("Cửu Thiên Lôi Ngục: tầm tìm yêu ma kế tiếp để sét nảy sang")] public float loiNgucTamNay = 6f;
         [Tooltip("Tỉ lệ hồi khí huyết khi lên tầng mà mọi công pháp đã tối đa (0,3 = hồi 30%)")] public float hoiMauKhiMax = .3f;
 
+        [Header("Hoạt ảnh yêu ma")]
+        [Tooltip("Hệ số tốc độ chạy chuỗi khung hoạt ảnh yêu ma")] public float tocDoHoatAnh = 1f;
+        [Tooltip("Ma tướng: chu kỳ diễn hoạt ảnh chém khi áp sát (giây)")] public float maTuongChuKyChem = 3f;
+        [Tooltip("Ma tướng: khoảng cách bắt đầu diễn hoạt ảnh chém")] public float maTuongTamChem = 2.5f;
+
         [Header("Cảm giác")]
         [Tooltip("Độ mạnh rung màn hình")] public float lucRung = .35f;
         [Tooltip("Cỡ chữ số sát thương bật lên")] public float coChuSo = 4.2f;
@@ -149,6 +156,11 @@ namespace MacKiem
         public Vector2 Pos => p;
         public int SoQuai => en.Count;
 
+        // ---- hoạt ảnh yêu ma ----
+        [Serializable] class DuLieuClip { public string ten; public int n; public float fps, px, py, cao; public int ra = -1; }
+        [Serializable] class BangClip { public DuLieuClip[] clips; }
+        class ClipQuai { public string ten; public Sprite[] khung; public float fps; public int ra; }
+
         // ---- mô phỏng ----
         class Quai
         {
@@ -157,6 +169,9 @@ namespace MacKiem
             public float r, hp, maxHp, spd, dps, hit, tc, ph, face = 1, dem;
             public int pha; // Hồ ly: 0=đuổi, 1=rung báo, 2=lao, 3=nghỉ
             public bool big, dungAnh;
+            public ClipQuai clipLap, clipDanh, clip;
+            public float tClip, lechPha, cdChem;
+            public bool dangDanh, daBanTrongClip;
             public GameObject go;
             public SpriteRenderer body, eyeL, eyeR, horn, haoQuang, thanhNen, thanhMau;
         }
@@ -197,10 +212,64 @@ namespace MacKiem
             return anhYeuMa[id] = s;
         }
 
+        static void NapClipYeuMa()
+        {
+            if (daNapClip) return;
+            daNapClip = true;
+            var ta = Resources.Load<TextAsset>("YeuMa/hoat_anh_yeuma");
+            if (ta == null || string.IsNullOrEmpty(ta.text)) return;
+            var bang = JsonUtility.FromJson<BangClip>(ta.text);
+            if (bang?.clips == null) return;
+            for (int i = 0; i < bang.clips.Length; i++)
+            {
+                var c = bang.clips[i];
+                if (c == null || string.IsNullOrEmpty(c.ten) || c.n <= 0 || c.fps <= 0 || c.cao <= 0) continue;
+                var sprs = new Sprite[c.n];
+                bool du = true;
+                var pivot = new Vector2(c.px, c.py);
+                for (int k = 0; k < c.n; k++)
+                {
+                    var tex = Resources.Load<Texture2D>("YeuMa/" + c.ten + "_" + k.ToString("00"));
+                    if (tex == null) { du = false; break; }
+                    var sp = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), pivot, c.cao, 0, SpriteMeshType.FullRect);
+                    sp.name = c.ten + "_" + k.ToString("00");
+                    sprs[k] = sp;
+                }
+                if (du) clipYeuMa[c.ten] = new ClipQuai { ten = c.ten, khung = sprs, fps = c.fps, ra = c.ra };
+            }
+        }
+
+        static ClipQuai LayClip(string ten)
+        {
+            if (string.IsNullOrEmpty(ten)) return null;
+            NapClipYeuMa();
+            return clipYeuMa.TryGetValue(ten, out var c) ? c : null;
+        }
+
+        static string ClipLapCua(string id) => id switch
+        {
+            "mucyeu" => "mucyeu_bay",
+            "cuongthi" => "cuongthi_nhay",
+            "docoa" => "docoa_nhay",
+            "uhon" => "uhon_bay",
+            "holy" => "holy_chay",
+            "matuong" => "matuong_di",
+            _ => null
+        };
+
+        static string ClipDanhCua(string id) => id switch
+        {
+            "holy" => "holy_vo",
+            "uhon" => "uhon_ban",
+            "matuong" => "matuong_chem",
+            _ => null
+        };
+
         // ======================================================================
         void Awake()
         {
             I = this; Time.timeScale = 1;
+            NapClipYeuMa();
             lineMat = Resources.Load<Material>("VetMuc");
             am = gameObject.AddComponent<AmThanh>();
             impulse = gameObject.AddComponent<CinemachineImpulseSource>();
@@ -645,11 +714,21 @@ namespace MacKiem
             }
         }
 
+        void BanQuyHoa(Quai e)
+        {
+            var dq = poolDan.Get();
+            dq.p = e.p + new Vector2(e.face * e.r * 1.15f, .5f);
+            dq.v = ((p + new Vector2(0, .5f)) - dq.p).normalized * uhonTocDoDan;
+            dq.t = 0; dq.dmg = uhonSatThuongDan;
+            danQuai.Add(dq);
+        }
+
         void CapNhatQuai(Quai e, float dt)
         {
             Vector2 d = p - e.p; float l = d.magnitude; if (l < .001f) l = .001f;
             Vector2 dir = d / l;
             var hv = e.loai != null ? e.loai.hanhVi : HanhViQuai.DuoiThang;
+            float toc = Mathf.Max(.01f, tocDoHoatAnh);
 
             if (hv == HanhViQuai.LaoNhanh)
             {
@@ -657,25 +736,59 @@ namespace MacKiem
                 if (e.pha == 0)
                 {
                     e.p += dir * (e.spd * dt);
+                    e.tClip += dt;
                     if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
-                    if (l < holyTamLao) { e.pha = 1; e.dem = holyThoiGianBao; e.huongLao = dir; }
+                    if (l < holyTamLao)
+                    {
+                        e.pha = 1; e.dem = holyThoiGianBao; e.huongLao = dir;
+                        if (e.clipDanh != null) { e.clip = e.clipDanh; e.tClip = 0; e.dangDanh = true; }
+                    }
                 }
                 else if (e.pha == 1)
                 {
                     e.dem -= dt;
                     if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
                     e.huongLao = dir;
-                    if (e.dem <= 0) { e.pha = 2; e.dem = holyThoiGianLao; }
+                    if (e.clip == e.clipDanh && e.clipDanh != null)
+                    {
+                        e.tClip += dt;
+                        // Chạy holy_vo từ khung 0 và giữ ở khung ra-1 cho tới hết pha báo trước
+                        if (e.clipDanh.ra > 0)
+                        {
+                            float maxT = (e.clipDanh.ra - .01f) / (e.clipDanh.fps * toc);
+                            if (e.tClip > maxT) e.tClip = maxT;
+                        }
+                    }
+                    else e.tClip += dt;
+                    if (e.dem <= 0)
+                    {
+                        e.pha = 2; e.dem = holyThoiGianLao;
+                        if (e.clipDanh != null && e.clipDanh.ra >= 0)
+                        {
+                            e.clip = e.clipDanh; e.dangDanh = true;
+                            e.tClip = e.clipDanh.ra / (e.clipDanh.fps * toc);
+                        }
+                    }
                 }
                 else if (e.pha == 2)
                 {
                     e.p += e.huongLao * (e.spd * holyHeSoLao * dt);
                     e.dem -= dt;
-                    if (e.dem <= 0) { e.pha = 3; e.dem = holyThoiGianNghi; }
+                    e.tClip += dt;
+                    if (e.dangDanh && e.clip != null && (int)(e.tClip * e.clip.fps * toc) >= e.clip.khung.Length)
+                    {
+                        e.dangDanh = false; e.clip = e.clipLap; e.tClip = e.lechPha;
+                    }
+                    if (e.dem <= 0)
+                    {
+                        e.pha = 3; e.dem = holyThoiGianNghi;
+                        e.dangDanh = false; e.clip = e.clipLap; e.tClip = e.lechPha;
+                    }
                 }
                 else
                 {
                     e.p += dir * (e.spd * .45f * dt);
+                    e.tClip += dt;
                     if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
                     e.dem -= dt;
                     if (e.dem <= 0) e.pha = 0;
@@ -685,20 +798,38 @@ namespace MacKiem
 
             if (hv == HanhViQuai.BanXa)
             {
-                // U hồn: giữ khoảng cách 6-7 đơn vị và bắn quỷ hỏa chậm
+                // U hồn: giữ khoảng cách 6-7 đơn vị và bắn quỷ hỏa chậm đúng khung ra đòn
                 if (l > uhonTamMax) e.p += dir * (e.spd * dt);
                 else if (l < uhonTamMin) e.p -= dir * (e.spd * .85f * dt);
                 else e.p += new Vector2(-dir.y, dir.x) * (Mathf.Sin(T + e.ph) * e.spd * .4f * dt);
                 if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
-                e.dem -= dt;
-                if (e.dem <= 0 && l < 14f)
+                e.tClip += dt;
+                if (e.dangDanh && e.clip != null)
                 {
-                    e.dem = uhonChuKyBan;
-                    var dq = poolDan.Get();
-                    dq.p = e.p + new Vector2(0, .5f);
-                    dq.v = ((p + new Vector2(0, .5f)) - dq.p).normalized * uhonTocDoDan;
-                    dq.t = 0; dq.dmg = uhonSatThuongDan;
-                    danQuai.Add(dq);
+                    int idx = (int)(e.tClip * e.clip.fps * toc);
+                    int khungRa = e.clip.ra >= 0 ? e.clip.ra : 0;
+                    if (!e.daBanTrongClip && idx >= khungRa)
+                    {
+                        e.daBanTrongClip = true;
+                        BanQuyHoa(e);
+                    }
+                    if (idx >= e.clip.khung.Length)
+                    {
+                        e.dangDanh = false; e.clip = e.clipLap; e.tClip = e.lechPha;
+                    }
+                }
+                else
+                {
+                    e.dem -= dt;
+                    if (e.dem <= 0 && l < 14f)
+                    {
+                        e.dem = uhonChuKyBan;
+                        if (e.clipDanh != null)
+                        {
+                            e.clip = e.clipDanh; e.tClip = 0; e.dangDanh = true; e.daBanTrongClip = false;
+                        }
+                        else BanQuyHoa(e);
+                    }
                 }
                 return;
             }
@@ -706,6 +837,25 @@ namespace MacKiem
             // DuoiThang, KhienTruoc, VungDoc, Ma tướng: đuổi thẳng người chơi
             e.p += dir * (e.spd * dt);
             if (Mathf.Abs(dir.x) > .05f) e.face = dir.x > 0 ? 1 : -1;
+            e.tClip += dt;
+            if (e.big && e.clipDanh != null)
+            {
+                if (e.dangDanh)
+                {
+                    if ((int)(e.tClip * e.clip.fps * toc) >= e.clip.khung.Length)
+                    {
+                        e.dangDanh = false; e.clip = e.clipLap; e.tClip = e.lechPha;
+                    }
+                }
+                else
+                {
+                    e.cdChem -= dt;
+                    if (e.cdChem <= 0 && l < maTuongTamChem)
+                    {
+                        e.cdChem = maTuongChuKyChem; e.clip = e.clipDanh; e.tClip = 0; e.dangDanh = true;
+                    }
+                }
+            }
         }
 
         Vector2 AutoDir()
@@ -755,7 +905,14 @@ namespace MacKiem
 
         void SetupQuaiVisual(Quai e, string id)
         {
-            var spr = TaiAnhYeuMa(id);
+            e.clipLap = LayClip(ClipLapCua(id));
+            e.clipDanh = LayClip(ClipDanhCua(id));
+            e.clip = e.clipLap;
+            e.lechPha = Random.value * 4f;
+            e.tClip = e.lechPha;
+            e.dangDanh = false; e.daBanTrongClip = false; e.cdChem = 0;
+
+            var spr = e.clipLap != null ? e.clipLap.khung[0] : TaiAnhYeuMa(id);
             e.dungAnh = spr != null;
             if (e.dungAnh)
             {
@@ -987,12 +1144,23 @@ namespace MacKiem
                 grain.transform.position = new Vector3(Mathf.Floor(c.x / g) * g, Mathf.Floor(c.y / g) * g, 0);
                 DrawTufts(c);
             }
+            float toc = Mathf.Max(.01f, tocDoHoatAnh);
             foreach (var e in en)
             {
-                float nhun = 1 + .06f * Mathf.Sin(t * 7 + e.ph);
+                bool dungClip = e.clip != null && e.clip.khung != null && e.clip.khung.Length > 0;
+                if (dungClip)
+                {
+                    int n = e.clip.khung.Length;
+                    int idx = (int)(e.tClip * e.clip.fps * toc);
+                    idx = e.dangDanh ? Mathf.Clamp(idx, 0, n - 1) : ((idx % n) + n) % n;
+                    e.body.sprite = e.clip.khung[idx];
+                }
+
+                float bienDoNhun = dungClip ? .02f : .06f;
+                float nhun = 1 + bienDoNhun * Mathf.Sin(t * 7 + e.ph);
                 float s = e.r * (e.dungAnh ? 2.8f : 2.7f);
                 Vector2 rung = Vector2.zero;
-                if (e.loai != null && e.loai.hanhVi == HanhViQuai.LaoNhanh && e.pha == 1)
+                if (e.loai != null && e.loai.hanhVi == HanhViQuai.LaoNhanh && e.pha == 1 && !e.dangDanh)
                     rung = new Vector2(Mathf.Sin(t * 75 + e.ph) * .09f, Mathf.Cos(t * 60 + e.ph) * .05f);
                 var tf = e.go.transform;
                 tf.position = e.p + rung;
